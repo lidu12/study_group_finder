@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:study_group_finder/features/groups/data/rest_group_discovery_repository.dart';
+import 'package:study_group_finder/features/groups/domain/group_discovery_repository.dart';
 
 void main() {
   final endpoint = Uri.parse('http://127.0.0.1:8000/groups');
@@ -53,5 +54,56 @@ void main() {
     });
 
     expect(await repository.findGroups(courseCode: 'All'), isEmpty);
+  });
+
+  test('turns a server error into a message the app can show', () async {
+    final repository = createRepository(
+      (_) async => http.Response('Service unavailable', 503),
+    );
+
+    await expectLater(
+      repository.findGroups(),
+      throwsA(
+        isA<GroupDiscoveryException>().having(
+          (error) => error.message,
+          'message',
+          'The server could not load study groups. Please try again.',
+        ),
+      ),
+    );
+  });
+
+  test('turns a connection failure into a retryable error message', () async {
+    final repository = createRepository(
+      (_) async => throw http.ClientException('Connection refused'),
+    );
+
+    await expectLater(
+      repository.findGroups(),
+      throwsA(
+        isA<GroupDiscoveryException>().having(
+          (error) => error.message,
+          'message',
+          'Could not connect to the study groups server. Please try again.',
+        ),
+      ),
+    );
+  });
+
+  test('rejects an unexpected response shape', () async {
+    final repository = createRepository(
+      (_) async => http.Response('{"unexpected": true}', 200),
+    );
+
+    await expectLater(
+      repository.findGroups(),
+      throwsA(
+        isA<GroupDiscoveryException>().having(
+          (error) => error.message,
+          'message',
+          'The study groups server returned an unexpected response.',
+        ),
+      ),
+    );
   });
 }
