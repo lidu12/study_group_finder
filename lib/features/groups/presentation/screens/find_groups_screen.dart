@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../groups_provider.dart';
+import '../course_filter_provider.dart';
 import '../../../profile/presentation/profile_provider.dart';
 import '../../domain/study_group.dart';
 
@@ -18,8 +19,8 @@ class FindGroupsScreen extends ConsumerStatefulWidget {
 }
 
 class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
-  String _selectedCourse = 'All';
   String _searchQuery = '';
+
   void _toggleJoin(StudyGroup group) {
     ref.read(groupsProvider.notifier).toggleMembership(group.id);
     final joined = !group.isMember;
@@ -124,9 +125,12 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final courseFilter = ref.watch(courseFilterProvider);
+    final selectedCourse = courseFilter.valueOrNull ?? allCoursesFilter;
+
     final filteredGroups = ref.watch(groupsProvider).where((g) {
       final matchesCourse =
-          _selectedCourse == 'All' || g.courseCode == _selectedCourse;
+          selectedCourse == allCoursesFilter || g.courseCode == selectedCourse;
       final query = _searchQuery.toLowerCase();
       final matchesQuery =
           _searchQuery.isEmpty ||
@@ -172,26 +176,45 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
-              children: ['All', 'SEng3112', 'SEng3121', 'CS3101', 'SEng4131']
-                  .map((courseCode) {
-                    final isSelected = _selectedCourse == courseCode;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8.0),
-                      child: FilterChip(
-                        label: Text(courseCode),
-                        selected: isSelected,
-                        onSelected: (_) =>
-                            setState(() => _selectedCourse = courseCode),
-                        selectedColor: AppColors.primary.withValues(
-                          alpha: 0.15,
-                        ),
-                        checkmarkColor: AppColors.primary,
-                      ),
-                    );
-                  })
-                  .toList(),
+              children: groupCourseFilters.map((courseCode) {
+                final isSelected = selectedCourse == courseCode;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8.0),
+                  child: FilterChip(
+                    label: Text(courseCode),
+                    selected: isSelected,
+                    onSelected: courseFilter.isLoading
+                        ? null
+                        : (_) {
+                            ref
+                                .read(courseFilterProvider.notifier)
+                                .selectCourse(courseCode);
+                          },
+                    selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                    checkmarkColor: AppColors.primary,
+                  ),
+                );
+              }).toList(),
             ),
           ),
+
+          if (courseFilter.isLoading) const LinearProgressIndicator(),
+
+          if (courseFilter.hasError)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Could not load or save the course filter.'),
+                  ),
+                  TextButton(
+                    onPressed: () => ref.invalidate(courseFilterProvider),
+                    child: const Text('Reload filter'),
+                  ),
+                ],
+              ),
+            ),
 
           // Results List
           Expanded(
@@ -237,7 +260,6 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
                                     group.courseCode,
                                     style: AppTextStyles.caption.copyWith(
                                       color: AppColors.primary,
-
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
