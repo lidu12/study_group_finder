@@ -1,16 +1,14 @@
-// State integration drafted with OpenAI Codex. Team review pending.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../profile_provider.dart';
-import '../../../auth/presentation/auth_provider.dart';
-import '../../domain/student_profile.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/mock_data/mock_seeds.dart';
+import '../../../auth/domain/auth_repository.dart';
+import '../../../auth/presentation/auth_provider.dart';
+import '../../domain/student_profile.dart';
+import '../profile_provider.dart';
 
 class ProfileCoursesScreen extends ConsumerStatefulWidget {
   const ProfileCoursesScreen({super.key});
@@ -21,8 +19,9 @@ class ProfileCoursesScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
-  void _toggleCourse(String courseId) =>
-      ref.read(profileProvider.notifier).toggleCourse(courseId);
+  void _toggleCourse(String courseId) {
+    ref.read(profileProvider.notifier).toggleCourse(courseId);
+  }
 
   void _removeSlot(int index) {
     ref.read(profileProvider.notifier).removeAvailability(index);
@@ -32,6 +31,27 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
         duration: Duration(seconds: 2),
       ),
     );
+  }
+
+  Future<void> _handleAuthButton(bool signedIn) async {
+    if (!signedIn) {
+      context.go('/login');
+      return;
+    }
+
+    try {
+      await ref.read(authRepositoryProvider).signOut();
+
+      if (!mounted) return;
+
+      ref.invalidate(profileProvider);
+      context.go('/login');
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
   }
 
   void _showAddSlotDialog() {
@@ -79,8 +99,6 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                     ],
                   ),
                   const SizedBox(height: 16),
-
-                  // Day Dropdown
                   DropdownButtonFormField<String>(
                     initialValue: selectedDay,
                     decoration: const InputDecoration(
@@ -115,8 +133,6 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-
-                  // Start and End Time Pickers
                   Row(
                     children: [
                       Expanded(
@@ -153,8 +169,6 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                     ],
                   ),
                   const SizedBox(height: 24),
-
-                  // Add Slot Confirm Button
                   ElevatedButton(
                     onPressed: () {
                       ref
@@ -167,10 +181,11 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                             ),
                           );
                       Navigator.pop(sheetContext);
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      ScaffoldMessenger.of(this.context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            'Added $selectedDay slot (${formatTime(startTime)} - ${formatTime(endTime)})',
+                            'Added $selectedDay slot '
+                            '(${formatTime(startTime)} - ${formatTime(endTime)})',
                           ),
                           backgroundColor: AppColors.primary,
                         ),
@@ -193,7 +208,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
     final enrolledCourseIds = user.enrolledCourseIds;
     final availability = user.availability;
     final allCourses = MockSeeds.courses;
-    final signedIn = ref.watch(authProvider) != null;
+    final signedIn = ref.watch(authProvider).valueOrNull != null;
 
     return Scaffold(
       appBar: AppBar(
@@ -202,10 +217,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
           IconButton(
             tooltip: signedIn ? 'Logout' : 'Sign in',
             icon: const Icon(Icons.logout),
-            onPressed: () {
-              ref.read(authProvider.notifier).signOut();
-              context.go('/login');
-            },
+            onPressed: () => _handleAuthButton(signedIn),
           ),
         ],
       ),
@@ -238,7 +250,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'ID: ${user.studentId}',
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
@@ -286,21 +298,24 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Select the courses you are taking this semester to find compatible study groups.',
+              'Select the courses you are taking this semester to find '
+              'compatible study groups.',
               style: AppTextStyles.bodySecondary,
             ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: allCourses.map((c) {
-                final isEnrolled = enrolledCourseIds.contains(c['id']);
+              children: allCourses.map((course) {
+                final isEnrolled = enrolledCourseIds.contains(course['id']);
                 return FilterChip(
-                  label: Text('${c['courseCode']} - ${c['courseName']}'),
+                  label: Text(
+                    '${course['courseCode']} - ${course['courseName']}',
+                  ),
                   selected: isEnrolled,
                   selectedColor: AppColors.primary.withValues(alpha: 0.15),
                   checkmarkColor: AppColors.primary,
-                  onSelected: (_) => _toggleCourse(c['id'] as String),
+                  onSelected: (_) => _toggleCourse(course['id'] as String),
                 );
               }).toList(),
             ),
@@ -330,7 +345,8 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                 ),
                 child: const Center(
                   child: Text(
-                    'No availability slots added yet.\nClick "Add Slot" above to set your study times.',
+                    'No availability slots added yet.\n'
+                    'Click "Add Slot" above to set your study times.',
                     textAlign: TextAlign.center,
                     style: AppTextStyles.bodySecondary,
                   ),
@@ -364,7 +380,8 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            '${slot.dayOfWeek}: ${slot.startTime} - ${slot.endTime}',
+                            '${slot.dayOfWeek}: '
+                            '${slot.startTime} - ${slot.endTime}',
                             style: AppTextStyles.body,
                           ),
                         ),

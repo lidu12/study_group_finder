@@ -1,14 +1,13 @@
-// State integration drafted with OpenAI Codex. Team review pending.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../auth_provider.dart';
-import '../../../profile/presentation/profile_provider.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../../profile/presentation/profile_provider.dart';
+import '../auth_provider.dart';
+import '../../domain/auth_repository.dart';
 
 class LoginRegistrationScreen extends ConsumerStatefulWidget {
   const LoginRegistrationScreen({super.key});
@@ -21,13 +20,17 @@ class LoginRegistrationScreen extends ConsumerStatefulWidget {
 class _LoginRegistrationScreenState
     extends ConsumerState<LoginRegistrationScreen> {
   final _formKey = GlobalKey<FormState>();
+
   bool _isLogin = true;
   bool _obscurePassword = true;
+  bool _submitting = false;
 
-  final _nameController = TextEditingController(text: 'Tesnim Hussien');
-  final _studentIdController = TextEditingController(text: 'UGR/2799/16');
-  final _emailController = TextEditingController(text: 'tesnim@aau.edu.et');
-  final _passwordController = TextEditingController(text: 'password123');
+  String? _authError;
+
+  final _nameController = TextEditingController();
+  final _studentIdController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   String _selectedDepartment = 'Software Engineering';
   int _selectedYear = 3;
@@ -52,34 +55,64 @@ class _LoginRegistrationScreenState
     super.dispose();
   }
 
-  void _submit() {
-    if (_formKey.currentState!.validate()) {
-      final email = _emailController.text.trim();
-      if (!_isLogin) {
-        ref
-            .read(profileProvider.notifier)
-            .updateIdentity(
-              name: _nameController.text.trim(),
+  Future<void> _submit() async {
+    if (_submitting || !_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final signingIn = _isLogin;
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final name = _nameController.text.trim();
+    final studentId = _studentIdController.text.trim();
+    final department = _selectedDepartment;
+    final year = _selectedYear;
+
+    final repository = ref.read(authRepositoryProvider);
+
+    setState(() {
+      _submitting = true;
+      _authError = null;
+    });
+
+    try {
+      if (signingIn) {
+        await repository.signIn(
+          email: email,
+          password: password,
+        );
+      } else {
+        await repository.register(
+          email: email,
+          password: password,
+        );
+      }
+
+      if (!mounted) return;
+
+      if (!signingIn) {
+        ref.read(profileProvider.notifier).updateIdentity(
+              name: name,
               email: email,
-              studentId: _studentIdController.text.trim(),
-              department: _selectedDepartment,
-              yearOfStudy: _selectedYear,
+              studentId: studentId,
+              department: department,
+              yearOfStudy: year,
             );
       }
-      ref.read(authProvider.notifier).signIn(email);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isLogin
-                ? 'Welcome back! Signed in successfully.'
-                : 'Account created for ${_nameController.text.trim()}!',
-          ),
-          backgroundColor: AppColors.primary,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      // Navigate to Home
+
       context.go('/home');
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _authError = error.message;
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _submitting = false;
+        });
+      }
     }
   }
 
@@ -133,11 +166,14 @@ class _LoginRegistrationScreenState
                       ),
                     ],
                     selected: {_isLogin},
-                    onSelectionChanged: (set) {
-                      setState(() {
-                        _isLogin = set.first;
-                      });
-                    },
+                    onSelectionChanged: _submitting
+                        ? null
+                        : (set) {
+                            setState(() {
+                              _isLogin = set.first;
+                              _authError = null;
+                            });
+                          },
                   ),
                   const SizedBox(height: 24),
 
@@ -182,14 +218,19 @@ class _LoginRegistrationScreenState
                       items: _departments.map((dept) {
                         return DropdownMenuItem(
                           value: dept,
-                          child: Text(dept, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            dept,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         );
                       }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedDepartment = val);
-                        }
-                      },
+                      onChanged: _submitting
+                          ? null
+                          : (val) {
+                              if (val != null) {
+                                setState(() => _selectedDepartment = val);
+                              }
+                            },
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<int>(
@@ -204,11 +245,13 @@ class _LoginRegistrationScreenState
                           child: Text('Year $year'),
                         );
                       }).toList(),
-                      onChanged: (val) {
-                        if (val != null) {
-                          setState(() => _selectedYear = val);
-                        }
-                      },
+                      onChanged: _submitting
+                          ? null
+                          : (val) {
+                              if (val != null) {
+                                setState(() => _selectedYear = val);
+                              }
+                            },
                     ),
                     const SizedBox(height: 16),
                   ],
@@ -266,18 +309,35 @@ class _LoginRegistrationScreenState
                   ),
                   const SizedBox(height: 24),
 
+                  // Authentication Error
+                  if (_authError != null) ...[
+                    Text(
+                      _authError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // Submit Button
                   ElevatedButton(
-                    onPressed: _submit,
+                    onPressed: _submitting ? null : _submit,
                     child: Text(
-                      _isLogin ? 'Sign In' : 'Create Student Account',
+                      _submitting
+                          ? 'Please wait...'
+                          : _isLogin
+                              ? 'Sign In'
+                              : 'Create Student Account',
                     ),
                   ),
                   const SizedBox(height: 12),
 
                   // Guest / Quick Access
                   OutlinedButton(
-                    onPressed: () => context.go('/home'),
+                    onPressed:
+                        _submitting ? null : () => context.go('/home'),
                     child: const Text('Explore as Guest Student'),
                   ),
                 ],
