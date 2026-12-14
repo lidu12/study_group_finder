@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +7,7 @@ import '../../../../core/constants/app_text_styles.dart';
 import '../../../profile/presentation/profile_provider.dart';
 import '../auth_provider.dart';
 import '../../domain/auth_repository.dart';
+import '../../../profile/domain/student_profile.dart';
 
 class LoginRegistrationScreen extends ConsumerStatefulWidget {
   const LoginRegistrationScreen({super.key});
@@ -77,27 +77,55 @@ class _LoginRegistrationScreenState
 
     try {
       if (signingIn) {
-        await repository.signIn(
-          email: email,
-          password: password,
-        );
+        await repository.signIn(email: email, password: password);
       } else {
-        await repository.register(
-          email: email,
-          password: password,
-        );
+        await repository.register(email: email, password: password);
       }
 
       if (!mounted) return;
 
       if (!signingIn) {
-        ref.read(profileProvider.notifier).updateIdentity(
-              name: name,
-              email: email,
-              studentId: studentId,
-              department: department,
-              yearOfStudy: year,
-            );
+        final account = await repository.watchAccount().first;
+
+        if (!mounted) return;
+
+        if (account == null) {
+          throw const AuthFailure(
+            'Account created. Please sign in to complete your profile.',
+          );
+        }
+
+        try {
+          await ref
+              .read(remoteProfileRepositoryProvider)
+              .createIfMissing(
+                account.uid,
+                StudentProfile(
+                  name: name,
+                  email: account.email,
+                  studentId: studentId,
+                  department: department,
+                  yearOfStudy: year,
+                  enrolledCourseIds: const {},
+                  availability: const [],
+                ),
+              );
+        } catch (_) {
+          if (!mounted) return;
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Your account was created. Open Profile to finish saving your details.',
+              ),
+            ),
+          );
+
+          context.go('/profile');
+          return;
+        }
+
+        if (!mounted) return;
       }
 
       context.go('/home');
@@ -218,10 +246,7 @@ class _LoginRegistrationScreenState
                       items: _departments.map((dept) {
                         return DropdownMenuItem(
                           value: dept,
-                          child: Text(
-                            dept,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          child: Text(dept, overflow: TextOverflow.ellipsis),
                         );
                       }).toList(),
                       onChanged: _submitting
@@ -328,16 +353,15 @@ class _LoginRegistrationScreenState
                       _submitting
                           ? 'Please wait...'
                           : _isLogin
-                              ? 'Sign In'
-                              : 'Create Student Account',
+                          ? 'Sign In'
+                          : 'Create Student Account',
                     ),
                   ),
                   const SizedBox(height: 12),
 
                   // Guest / Quick Access
                   OutlinedButton(
-                    onPressed:
-                        _submitting ? null : () => context.go('/home'),
+                    onPressed: _submitting ? null : () => context.go('/home'),
                     child: const Text('Explore as Guest Student'),
                   ),
                 ],
