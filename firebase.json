@@ -1,1 +1,25 @@
-{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"study-group-finder-team","configurations":{"android":"1:236320267408:android:face2d28f03d22a0bb4c15","web":"1:236320267408:web:027437ee5cf258d4bb4c15"}}},"android":{"default":{"projectId":"study-group-finder-team","appId":"1:236320267408:android:face2d28f03d22a0bb4c15","fileOutput":"android/app/google-services.json"}}}}}
+{
+  "firestore": {
+    "rules": "firestore.rules"
+  },
+  "flutter": {
+    "platforms": {
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "study-group-finder-team",
+          "configurations": {
+            "android": "1:236320267408:android:face2d28f03d22a0bb4c15",
+            "web": "1:236320267408:web:027437ee5cf258d4bb4c15"
+          }
+        }
+      },
+      "android": {
+        "default": {
+          "projectId": "study-group-finder-team",
+          "appId": "1:236320267408:android:face2d28f03d22a0bb4c15",
+          "fileOutput": "android/app/google-services.json"
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@ import '../../../auth/domain/auth_repository.dart';
 import '../../../auth/presentation/auth_provider.dart';
 import '../../domain/student_profile.dart';
 import '../profile_provider.dart';
+import 'complete_profile_dialog.dart';
 
 class ProfileCoursesScreen extends ConsumerStatefulWidget {
   const ProfileCoursesScreen({super.key});
@@ -19,17 +20,58 @@ class ProfileCoursesScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
-  void _toggleCourse(String courseId) {
-    ref.read(profileProvider.notifier).toggleCourse(courseId);
+  bool _saving = false;
+
+  Future<void> _saveChange(Future<void> Function() save) async {
+    if (_saving) return;
+
+    setState(() => _saving = true);
+
+    try {
+      await save();
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save your profile. Please try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
   }
 
-  void _removeSlot(int index) {
-    ref.read(profileProvider.notifier).removeAvailability(index);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Availability slot removed'),
-        duration: Duration(seconds: 2),
-      ),
+  Future<void> _toggleCourse(String courseId) {
+    return _saveChange(
+      () => ref.read(profileProvider.notifier).toggleCourse(courseId),
+    );
+  }
+
+  Future<void> _removeSlot(AvailabilitySlot slot) {
+    return _saveChange(
+      () => ref.read(profileProvider.notifier).removeAvailability(slot),
+    );
+  }
+
+  Future<void> _completeProfile(AuthAccount account) async {
+    final profile = await showCompleteProfileDialog(
+      context,
+      email: account.email,
+    );
+
+    if (!mounted || profile == null) return;
+
+    if (ref.read(authProvider).valueOrNull?.uid != account.uid) {
+      return;
+    }
+
+    await _saveChange(
+      () => ref
+          .read(remoteProfileRepositoryProvider)
+          .createIfMissing(account.uid, profile),
     );
   }
 
@@ -144,6 +186,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                               context: sheetContext,
                               initialTime: startTime,
                             );
+
                             if (picked != null) {
                               setModalState(() => startTime = picked);
                             }
@@ -160,6 +203,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                               context: sheetContext,
                               initialTime: endTime,
                             );
+
                             if (picked != null) {
                               setModalState(() => endTime = picked);
                             }
@@ -170,27 +214,23 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () {
-                      ref
-                          .read(profileProvider.notifier)
-                          .addAvailability(
-                            AvailabilitySlot(
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            final slot = AvailabilitySlot(
                               dayOfWeek: selectedDay,
                               startTime: formatTime(startTime),
                               endTime: formatTime(endTime),
-                            ),
-                          );
-                      Navigator.pop(sheetContext);
-                      ScaffoldMessenger.of(this.context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Added $selectedDay slot '
-                            '(${formatTime(startTime)} - ${formatTime(endTime)})',
-                          ),
-                          backgroundColor: AppColors.primary,
-                        ),
-                      );
-                    },
+                            );
+
+                            Navigator.pop(sheetContext);
+
+                            _saveChange(
+                              () => ref
+                                  .read(profileProvider.notifier)
+                                  .addAvailability(slot),
+                            );
+                          },
                     child: const Text('Add Time Slot'),
                   ),
                 ],
@@ -208,7 +248,45 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
     final enrolledCourseIds = user.enrolledCourseIds;
     final availability = user.availability;
     final allCourses = MockSeeds.courses;
-    final signedIn = ref.watch(authProvider).valueOrNull != null;
+
+    final auth = ref.watch(authProvider);
+    final account = auth.valueOrNull;
+    final signedIn = account != null;
+
+    Widget? profileStatus;
+
+    if (auth.isLoading) {
+      profileStatus = const Center(child: CircularProgressIndicator());
+    } else if (auth.hasError) {
+      profileStatus = Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(authProvider),
+          child: const Text('Could not check sign-in. Retry'),
+        ),
+      );
+    } else if (account != null) {
+      final saved = ref.watch(savedProfileProvider(account.uid));
+
+      if (saved.isLoading) {
+        profileStatus = const Center(child: CircularProgressIndicator());
+      } else if (saved.hasError) {
+        profileStatus = Center(
+          child: TextButton(
+            onPressed: () {
+              ref.invalidate(savedProfileProvider(account.uid));
+            },
+            child: const Text('Could not load your profile. Retry'),
+          ),
+        );
+      } else if (saved.valueOrNull == null) {
+        profileStatus = Center(
+          child: ElevatedButton(
+            onPressed: _saving ? null : () => _completeProfile(account),
+            child: Text(_saving ? 'Saving…' : 'Complete profile'),
+          ),
+        );
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -217,191 +295,208 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
           IconButton(
             tooltip: signedIn ? 'Logout' : 'Sign in',
             icon: const Icon(Icons.logout),
-            onPressed: () => _handleAuthButton(signedIn),
+            onPressed: _saving || auth.isLoading
+                ? null
+                : () => _handleAuthButton(signedIn),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Student Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  const CircleAvatar(
-                    radius: 32,
-                    backgroundColor: AppColors.primary,
-                    child: Icon(Icons.school, color: Colors.white, size: 36),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(user.name, style: AppTextStyles.h2),
-                        const SizedBox(height: 4),
-                        Text(
-                          'ID: ${user.studentId}',
-                          style: const TextStyle(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(user.email, style: AppTextStyles.bodySecondary),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${user.department} • Year ${user.yearOfStudy}',
-                          style: AppTextStyles.caption,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Enrolled Courses Selection
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body:
+          profileStatus ??
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Enrolled Courses', style: AppTextStyles.h2),
+                // Student Card
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.1),
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: Text(
-                    '${enrolledCourseIds.length} Selected',
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
+                  child: Row(
+                    children: [
+                      const CircleAvatar(
+                        radius: 32,
+                        backgroundColor: AppColors.primary,
+                        child: Icon(
+                          Icons.school,
+                          color: Colors.white,
+                          size: 36,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(user.name, style: AppTextStyles.h2),
+                            const SizedBox(height: 4),
+                            Text(
+                              'ID: ${user.studentId}',
+                              style: const TextStyle(
+                                color: AppColors.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              user.email,
+                              style: AppTextStyles.bodySecondary,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${user.department} • Year ${user.yearOfStudy}',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Select the courses you are taking this semester to find '
-              'compatible study groups.',
-              style: AppTextStyles.bodySecondary,
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: allCourses.map((course) {
-                final isEnrolled = enrolledCourseIds.contains(course['id']);
-                return FilterChip(
-                  label: Text(
-                    '${course['courseCode']} - ${course['courseName']}',
-                  ),
-                  selected: isEnrolled,
-                  selectedColor: AppColors.primary.withValues(alpha: 0.15),
-                  checkmarkColor: AppColors.primary,
-                  onSelected: (_) => _toggleCourse(course['id'] as String),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 28),
+                const SizedBox(height: 24),
 
-            // Weekly Availability Slots
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('Weekly Availability', style: AppTextStyles.h2),
-                TextButton.icon(
-                  onPressed: _showAddSlotDialog,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add Slot'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (availability.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: const Center(
-                  child: Text(
-                    'No availability slots added yet.\n'
-                    'Click "Add Slot" above to set your study times.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.bodySecondary,
-                  ),
-                ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: availability.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 8),
-                itemBuilder: (context, index) {
-                  final slot = availability[index];
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                // Enrolled Courses Selection
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Enrolled Courses', style: AppTextStyles.h2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${enrolledCourseIds.length} Selected',
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Select the courses you are taking this semester to find '
+                  'compatible study groups.',
+                  style: AppTextStyles.bodySecondary,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: allCourses.map((course) {
+                    final isEnrolled = enrolledCourseIds.contains(course['id']);
+
+                    return FilterChip(
+                      label: Text(
+                        '${course['courseCode']} - ${course['courseName']}',
+                      ),
+                      selected: isEnrolled,
+                      selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                      checkmarkColor: AppColors.primary,
+                      onSelected: _saving
+                          ? null
+                          : (_) => _toggleCourse(course['id'] as String),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 28),
+
+                // Weekly Availability Slots
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Weekly Availability', style: AppTextStyles.h2),
+                    TextButton.icon(
+                      onPressed: _saving ? null : _showAddSlotDialog,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add Slot'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (availability.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: AppColors.border),
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.schedule,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '${slot.dayOfWeek}: '
-                            '${slot.startTime} - ${slot.endTime}',
-                            style: AppTextStyles.body,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.close,
-                            size: 18,
-                            color: AppColors.textMuted,
-                          ),
-                          onPressed: () => _removeSlot(index),
-                          tooltip: 'Remove slot',
-                        ),
-                      ],
+                    child: const Center(
+                      child: Text(
+                        'No availability slots added yet.\n'
+                        'Click "Add Slot" above to set your study times.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodySecondary,
+                      ),
                     ),
-                  );
-                },
-              ),
-          ],
-        ),
-      ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: availability.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final slot = availability[index];
+
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                '${slot.dayOfWeek}: '
+                                '${slot.startTime} - ${slot.endTime}',
+                                style: AppTextStyles.body,
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(
+                                Icons.close,
+                                size: 18,
+                                color: AppColors.textMuted,
+                              ),
+                              onPressed: _saving
+                                  ? null
+                                  : () => _removeSlot(slot),
+                              tooltip: 'Remove slot',
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
     );
   }
 }
