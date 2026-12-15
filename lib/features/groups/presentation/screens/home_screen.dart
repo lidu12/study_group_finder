@@ -17,6 +17,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(profileProvider);
+    final account = ref.watch(profileAccountProvider).valueOrNull;
+    final greeting = account == null
+        ? 'Welcome, Guest!'
+        : 'Welcome back, ${user.name}!';
     final myGroups = ref
         .watch(groupsProvider)
         .where((group) => group.isMember)
@@ -66,7 +70,7 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Welcome back, ${user.name}!',
+                          greeting,
                           style: AppTextStyles.h2.copyWith(color: Colors.white),
                         ),
                         const SizedBox(height: 4),
