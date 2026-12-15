@@ -2,7 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:study_group_finder/features/groups/domain/group_discovery_repository.dart';
+import 'package:study_group_finder/features/groups/domain/study_group.dart';
+import 'package:study_group_finder/features/groups/presentation/group_discovery_provider.dart';
 import 'package:study_group_finder/main.dart';
+
+class _EmptyGroupDiscoveryRepository implements GroupDiscoveryRepository {
+  @override
+  Future<List<StudyGroup>> findGroups({String? courseCode}) async => [];
+}
 
 void main() {
   setUp(() {
@@ -37,7 +45,16 @@ void main() {
   testWidgets('Navigation switches tabs to AI Planner and Find Groups', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const ProviderScope(child: StudyGroupFinderApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          groupDiscoveryRepositoryProvider.overrideWithValue(
+            _EmptyGroupDiscoveryRepository(),
+          ),
+        ],
+        child: const StudyGroupFinderApp(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     // Tap "AI Planner" tab
@@ -54,5 +71,9 @@ void main() {
 
     // Verify Find Groups screen is rendered
     expect(find.text('Find Study Groups'), findsOneWidget);
+    expect(
+      find.text('No study groups found matching your search.'),
+      findsOneWidget,
+    );
   });
 }

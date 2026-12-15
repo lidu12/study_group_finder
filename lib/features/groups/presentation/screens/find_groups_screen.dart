@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../groups_provider.dart';
 import '../course_filter_provider.dart';
+import '../group_discovery_provider.dart';
 import '../../../profile/presentation/profile_provider.dart';
 import '../../domain/study_group.dart';
 
@@ -20,10 +21,36 @@ class FindGroupsScreen extends ConsumerStatefulWidget {
 
 class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
   String _searchQuery = '';
+  final Map<String, int> _membershipChanges = {};
+
+  StudyGroup _applyLocalMembership(StudyGroup group, StudyGroup? localGroup) {
+    final change = _membershipChanges[group.id] ?? 0;
+    return group.copyWith(
+      isMember: localGroup?.isMember ?? group.isMember,
+      memberCount: group.memberCount + change,
+    );
+  }
 
   void _toggleJoin(StudyGroup group) {
-    ref.read(groupsProvider.notifier).toggleMembership(group.id);
+    final controller = ref.read(groupsProvider.notifier);
     final joined = !group.isMember;
+    final change = joined ? 1 : -1;
+    _membershipChanges.update(
+      group.id,
+      (value) => value + change,
+      ifAbsent: () => change,
+    );
+
+    if (ref.read(groupsProvider).any((local) => local.id == group.id)) {
+      controller.toggleMembership(group.id);
+    } else {
+      controller.add(
+        group.copyWith(
+          isMember: joined,
+          memberCount: group.memberCount + (joined ? 1 : -1),
+        ),
+      );
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -94,7 +121,7 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
                       .read(groupsProvider.notifier)
                       .add(
                         StudyGroup(
-                          id: 'grp_${DateTime.now().microsecondsSinceEpoch}',
+                          id: 'local_grp_${DateTime.now().microsecondsSinceEpoch}',
                           name: nameCtrl.text.trim(),
                           courseCode: courseCode,
                           courseName: 'Addis Ababa University Course',
@@ -128,16 +155,29 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
     final courseFilter = ref.watch(courseFilterProvider);
     final selectedCourse = courseFilter.valueOrNull ?? allCoursesFilter;
 
-    final filteredGroups = ref.watch(groupsProvider).where((g) {
-      final matchesCourse =
-          selectedCourse == allCoursesFilter || g.courseCode == selectedCourse;
-      final query = _searchQuery.toLowerCase();
-      final matchesQuery =
-          _searchQuery.isEmpty ||
-          g.name.toLowerCase().contains(query) ||
-          g.courseCode.toLowerCase().contains(query) ||
-          g.description.toLowerCase().contains(query);
-      return matchesCourse && matchesQuery;
+    final discovery = courseFilter.hasValue
+        ? ref.watch(discoveredGroupsProvider(selectedCourse))
+        : const AsyncLoading<List<StudyGroup>>();
+    final localGroups = ref.watch(groupsProvider);
+    final localById = {for (final group in localGroups) group.id: group};
+    final remoteGroups = discovery.valueOrNull ?? const <StudyGroup>[];
+
+    final visibleGroups = [
+      for (final group in localGroups)
+        if (group.id.startsWith('local_grp_') &&
+            (selectedCourse == allCoursesFilter ||
+                group.courseCode == selectedCourse))
+          group,
+      for (final group in remoteGroups)
+        _applyLocalMembership(group, localById[group.id]),
+    ];
+
+    final query = _searchQuery.trim().toLowerCase();
+    final filteredGroups = visibleGroups.where((group) {
+      return query.isEmpty ||
+          group.name.toLowerCase().contains(query) ||
+          group.courseCode.toLowerCase().contains(query) ||
+          group.description.toLowerCase().contains(query);
     }).toList();
 
     return Scaffold(
@@ -218,7 +258,26 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
 
           // Results List
           Expanded(
-            child: filteredGroups.isEmpty
+            child: !courseFilter.hasValue && courseFilter.hasError
+                ? const SizedBox.shrink()
+                : discovery.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : discovery.hasError
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Could not load study groups.'),
+                        TextButton(
+                          onPressed: () => ref.invalidate(
+                            discoveredGroupsProvider(selectedCourse),
+                          ),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : filteredGroups.isEmpty
                 ? const Center(
                     child: Text(
                       'No study groups found matching your search.',
