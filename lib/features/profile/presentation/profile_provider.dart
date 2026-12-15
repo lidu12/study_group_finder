@@ -1,59 +1,111 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/domain/auth_repository.dart';
+import '../data/firestore_profile_repository.dart';
 import '../data/in_memory_profile_repository.dart';
-import '../domain/student_profile.dart';
 import '../domain/profile_repository.dart';
+import '../domain/remote_profile_repository.dart';
+import '../domain/student_profile.dart';
 
 final profileRepositoryProvider = Provider<ProfileRepository>(
   (ref) => InMemoryProfileRepository(),
 );
 
-final profileProvider =
-    StateNotifierProvider<ProfileController, StudentProfile>(
-      (ref) => ProfileController(ref.watch(profileRepositoryProvider)),
+final remoteProfileRepositoryProvider = Provider<RemoteProfileRepository>(
+  (ref) => FirestoreProfileRepository(FirebaseFirestore.instance),
+);
+
+// The app connects this to Firebase Auth in main.dart.
+// Signed-out users and tests use the in-memory demo profile.
+final profileAccountProvider = Provider<AsyncValue<AuthAccount?>>(
+  (ref) => const AsyncData<AuthAccount?>(null),
+);
+
+final savedProfileProvider = StreamProvider.autoDispose
+    .family<StudentProfile?, String>(
+      (ref, uid) =>
+          ref.watch(remoteProfileRepositoryProvider).watchProfile(uid),
     );
 
-// Drafted with OpenAI Codex. Team review pending.
+final profileProvider =
+    StateNotifierProvider<ProfileController, StudentProfile>((ref) {
+      final local = ref.watch(profileRepositoryProvider);
+      final auth = ref.watch(profileAccountProvider);
+
+      if (auth.isLoading || auth.hasError) {
+        return ProfileController(local, initialProfile: _pendingProfile(''));
+      }
+
+      final account = auth.valueOrNull;
+      if (account == null) return ProfileController(local);
+
+      final saved = ref.watch(savedProfileProvider(account.uid));
+      final remote = ref.watch(remoteProfileRepositoryProvider);
+
+      return ProfileController(
+        local,
+        initialProfile: saved.valueOrNull ?? _pendingProfile(account.email),
+        updateRemote: (change) => remote.updateProfile(account.uid, change),
+      );
+    });
+
+StudentProfile _pendingProfile(String email) {
+  return StudentProfile(
+    name: 'Student',
+    email: email,
+    department: '',
+    yearOfStudy: 0,
+    enrolledCourseIds: const {},
+    availability: const [],
+  );
+}
+
 class ProfileController extends StateNotifier<StudentProfile> {
-  ProfileController(this._repository) : super(_repository.read());
+  ProfileController(
+    this._repository, {
+    StudentProfile? initialProfile,
+    this._updateRemote,
+  }) : super(initialProfile ?? _repository.read());
 
   final ProfileRepository _repository;
+  final Future<void> Function(ProfileChange change)? _updateRemote;
 
-  void _save(StudentProfile value) {
-    _repository.save(value);
-    state = _repository.read();
+  Future<void> _change(ProfileChange change) async {
+    final updateRemote = _updateRemote;
+
+    if (updateRemote != null) {
+      await updateRemote(change);
+      return;
+    }
+
+    final updated = change(state);
+    _repository.save(updated);
+    state = updated;
   }
 
-  void updateIdentity({
-    required String name,
-    required String email,
-    required String studentId,
-    required String department,
-    required int yearOfStudy,
-  }) {
-    _save(
-      state.copyWith(
-        name: name,
-        email: email,
-        studentId: studentId,
-        department: department,
-        yearOfStudy: yearOfStudy,
-      ),
-    );
+  Future<void> toggleCourse(String id) {
+    return _change((profile) {
+      final courses = {...profile.enrolledCourseIds};
+
+      if (!courses.remove(id)) {
+        courses.add(id);
+      }
+
+      return profile.copyWith(enrolledCourseIds: courses);
+    });
   }
 
-  void toggleCourse(String id) {
-    final courses = {...state.enrolledCourseIds};
-    if (!courses.remove(id)) courses.add(id);
-    _save(state.copyWith(enrolledCourseIds: courses));
+  Future<void> addAvailability(AvailabilitySlot slot) {
+    return _change((profile) {
+      return profile.copyWith(availability: [...profile.availability, slot]);
+    });
   }
 
-  void addAvailability(AvailabilitySlot slot) {
-    _save(state.copyWith(availability: [...state.availability, slot]));
-  }
-
-  void removeAvailability(int index) {
-    final slots = [...state.availability]..removeAt(index);
-    _save(state.copyWith(availability: slots));
+  Future<void> removeAvailability(AvailabilitySlot slot) {
+    return _change((profile) {
+      final slots = [...profile.availability]..remove(slot);
+      return profile.copyWith(availability: slots);
+    });
   }
 }

@@ -50,13 +50,13 @@ void main() {
     expect(anotherContainer.read(groupsProvider).first, group);
   });
 
-  test('profile course changes stay in provider memory', () {
+  test('profile course changes stay in provider memory', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
     final course = container.read(profileProvider).enrolledCourseIds.first;
 
-    container.read(profileProvider.notifier).toggleCourse(course);
+    await container.read(profileProvider.notifier).toggleCourse(course);
 
     expect(
       container.read(profileProvider).enrolledCourseIds,

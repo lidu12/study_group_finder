@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'features/auth/presentation/auth_provider.dart';
+import 'features/profile/presentation/profile_provider.dart';
 import 'firebase_options.dart';
 
 Future<void> main() async {
@@ -11,7 +13,14 @@ Future<void> main() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
-  runApp(const ProviderScope(child: StudyGroupFinderApp()));
+  runApp(
+    ProviderScope(
+      overrides: [
+        profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      ],
+      child: const StudyGroupFinderApp(),
+    ),
+  );
 }
 
 class StudyGroupFinderApp extends StatelessWidget {
