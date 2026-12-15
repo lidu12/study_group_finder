@@ -1,14 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:study_group_finder/main.dart';
 
 void main() {
-  testWidgets('App launches on Home screen and navigation tabs exist', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: StudyGroupFinderApp(),
-      ),
-    );
+  setUp(() {
+    final previousPlatform = SharedPreferencesAsyncPlatform.instance;
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    addTearDown(() {
+      SharedPreferencesAsyncPlatform.instance = previousPlatform;
+    });
+  });
+
+  testWidgets('App launches on Home screen and navigation tabs exist', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: StudyGroupFinderApp()));
     await tester.pumpAndSettle();
 
     // Verify AppBar on Home Screen
@@ -25,12 +34,10 @@ void main() {
     expect(find.text('Upcoming Sessions'), findsOneWidget);
   });
 
-  testWidgets('Navigation switches tabs to AI Planner and Find Groups', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      const ProviderScope(
-        child: StudyGroupFinderApp(),
-      ),
-    );
+  testWidgets('Navigation switches tabs to AI Planner and Find Groups', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const ProviderScope(child: StudyGroupFinderApp()));
     await tester.pumpAndSettle();
 
     // Tap "AI Planner" tab
