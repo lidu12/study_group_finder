@@ -264,7 +264,21 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
           child: const Text('Could not check sign-in. Retry'),
         ),
       );
-    } else if (account != null) {
+    } else if (account == null) {
+      profileStatus = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Sign in to view your profile.'),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: () => _handleAuthButton(false),
+              child: const Text('Sign In'),
+            ),
+          ],
+        ),
+      );
+    } else {
       final saved = ref.watch(savedProfileProvider(account.uid));
 
       if (saved.isLoading) {
