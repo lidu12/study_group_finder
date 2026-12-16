@@ -1,31 +1,94 @@
 ﻿# Study Group Finder
 
-A mobile application that helps university students find compatible study partners, organize collaborative study sessions, and improve their learning through an AI-powered study planner.
+Study Group Finder helps Addis Ababa University students discover study
+groups, organize study sessions, and manage their courses and availability.
 
-## Firebase student profiles
+## Milestone 2 features
 
-Student profiles are stored in Cloud Firestore in the shared Firebase project study-group-finder-team.
+- Find Groups loads sample groups from a local FastAPI service and remembers
+  the selected course after the app restarts.
+- Students can register and sign in with Firebase Authentication. Cloud
+  Firestore stores their profile, selected courses, and availability.
+- Guests can explore the app. The Profile screen prompts them to sign in.
 
-The app uses the signed-in Firebase Authentication UID as the profile document ID in the profiles collection. Firestore security rules restrict each student to their own profile.
+## Requirements
 
-### Requirements
+- Flutter **3.47.7**
+- Python **3.13**
+- Google Chrome
+- Internet access for package downloads and Firebase
 
-- Firebase Email/Password Authentication enabled.
-- The default Cloud Firestore database created in the shared Firebase project.
-- The approved Firestore security rules deployed by the team.
+Run the commands from the repository root, the folder containing `lib`,
+`backend`, and `pubspec.yaml`.
 
-### Run the application
+## 1. Start FastAPI
 
-    flutter pub get
-    flutter run -d chrome
+In a PowerShell terminal, run:
 
-### Verify profile persistence
+```powershell
+python -m venv backend\.venv
+.\backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.\backend\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
 
-1. Register or sign in using a demo student account.
-2. Open the Profile screen.
-3. If prompted, complete the student profile.
-4. Enroll in a course and add an availability slot.
-5. Stop the app completely and run it again.
-6. Sign in with the same account and verify that the profile, enrolled course, and availability slot are still present.
+Leave this terminal running. Open [the groups endpoint](http://127.0.0.1:8000/groups)
+to confirm that four sample groups are returned. See the [backend README](backend/README.md)
+for macOS and Linux commands and more API examples.
 
-Each student must only be able to read and update their own profile.
+## 2. Start the Flutter app
+
+Open a second terminal in the repository root:
+
+```powershell
+flutter --version
+flutter pub get
+flutter run -d web-server --web-hostname localhost --web-port 5173
+```
+
+Open [the app in Chrome](http://localhost:5173). Use this same address
+when checking whether a selection survives a restart. The backend allows
+the web app on port `5173`.
+
+## 3. Verify the app flows
+
+### Find Groups and the saved filter
+
+1. Open **Find Groups**. Choose **All** to see the four sample groups.
+2. Choose **SEng3112**. Only **Flutter & Dart Pioneers** should appear.
+3. With a course selected, stop Flutter by pressing `q` in its terminal.
+   Restart Flutter, reopen the same address, and check that the same course
+   is still selected.
+4. To check error handling, stop FastAPI, then select a different course.
+   Restart FastAPI and click **Retry**. The results should load again.
+
+### Firebase sign-in and profile storage
+
+The committed Firebase configuration points to the team's
+`study-group-finder-team` project.
+
+1. Open **Profile → Sign In**. Register a demo account if needed, using
+   sample profile details. Keep the password private.
+2. Sign in, open **Profile**, select a course, and add an availability slot.
+3. Stop and restart Flutter. If prompted, sign in with the same account.
+   Confirm that the saved course and availability still appear.
+4. Sign out and choose **Explore as Guest Student**. Home should say
+   **Welcome, Guest!**. Profile should show a sign-in prompt.
+
+## 4. Run verification
+
+In the repository root, run:
+
+```powershell
+flutter pub get
+flutter analyze --fatal-infos
+flutter test --coverage
+```
+
+To run the FastAPI tests after setting up the backend environment:
+
+```powershell
+.\backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
+```
+
+See [MILESTONE.md](MILESTONE.md) for the verification results and each
+team member's contributions.
