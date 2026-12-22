@@ -63,8 +63,8 @@ approved the PR before Lidiya merged it into `main`.
 |---|---:|---|
 | Local persistence across restarts | 2/2 | The selected CS3101 filter came back after a full Chrome app restart. |
 | REST and Firebase behind repository interfaces | 2/2 | Find Groups loaded live FastAPI results, and the signed-in profile restored saved data from Firestore. |
-| Data-layer and user-flow tests | 2/2, pending final verification | A clean copy of the Find Groups branch passed 29 Flutter tests and 4 FastAPI tests. Replace this with the final results after verification. |
-| README setup instructions | [Score]/1 | [Confirm that a teammate followed the README from a clean clone and record the result.] |
+| Data-layer and user-flow tests | 2/2 | All 29 Flutter tests passed on a clean clone using Flutter 3.47.7. |
+| README setup instructions | 1/1 | We followed the README from a clean clone and verified that Find Groups loaded from FastAPI and a student could sign in with Firebase. |
 
 The TA assesses the individual oral check.
 
@@ -75,13 +75,29 @@ their saved profile loads.
 
 ## Final clean-clone verification
 
+- Checked commit: `f55cd39`
 - Flutter version: `3.47.7`
-- Final commit: [fill in before tagging]
-- README setup check: [record the result]
-- `flutter pub get`: [paste output]
-- `flutter analyze --fatal-infos`: [paste output]
-- `flutter test --coverage`: [paste output and final coverage summary]
+- Submission tag: `m2`
+- Flutter tests: **29 passed**
+- Flutter line coverage: **60.1% (805 of 1,340 lines)**
 
-The pre-merge verification of the Find Groups branch passed 29 Flutter
-tests with 60.1% line coverage. The results above must come from the
-final submission commit.
+### `flutter pub get`
+
+```text
+Got dependencies!
+31 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+```
+
+### `flutter analyze --fatal-infos`
+
+```text
+Analyzing study_group_finder_m2_final_check...
+No issues found! (ran in 11.4s)
+```
+
+### `flutter test --coverage`
+
+```text
+00:43 +29: All tests passed!
+```
