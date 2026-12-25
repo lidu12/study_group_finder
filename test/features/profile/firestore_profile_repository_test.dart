@@ -1,7 +1,11 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:study_group_finder/features/auth/domain/auth_repository.dart';
 import 'package:study_group_finder/features/profile/data/firestore_profile_repository.dart';
+import 'package:study_group_finder/features/profile/domain/remote_profile_repository.dart';
 import 'package:study_group_finder/features/profile/domain/student_profile.dart';
+import 'package:study_group_finder/features/profile/presentation/profile_provider.dart';
 
 void main() {
   const firstUid = 'demo-student-a';
@@ -64,6 +68,41 @@ void main() {
           .firstWhere((saved) => saved != null),
       profile,
     );
+  });
+
+  test('the profile provider follows the signed-in account', () async {
+    final RemoteProfileRepository remote = repository;
+    final secondProfile = profile.copyWith(
+      name: 'Demo Student B',
+      email: 'student-b@example.test',
+      studentId: 'DEMO/002',
+      enrolledCourseIds: {'course_02'},
+    );
+    await remote.createIfMissing(firstUid, profile);
+    await remote.createIfMissing(secondUid, secondProfile);
+
+    final accountProvider = StateProvider<AuthAccount>((ref) {
+      return AuthAccount(uid: firstUid, email: profile.email);
+    });
+    final container = ProviderContainer(
+      overrides: [
+        profileAccountProvider.overrideWith(
+          (ref) => AsyncData(ref.watch(accountProvider)),
+        ),
+        remoteProfileRepositoryProvider.overrideWithValue(remote),
+      ],
+    );
+    addTearDown(container.dispose);
+    final profileSubscription = container.listen(profileProvider, (_, _) {});
+    await container.read(savedProfileProvider(firstUid).future);
+    expect(profileSubscription.read(), profile);
+
+    container.read(accountProvider.notifier).state = AuthAccount(
+      uid: secondUid,
+      email: secondProfile.email,
+    );
+    await container.read(savedProfileProvider(secondUid).future);
+    expect(profileSubscription.read(), secondProfile);
   });
 
   test('editing courses keeps the other saved fields', () async {
