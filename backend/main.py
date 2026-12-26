@@ -1,8 +1,10 @@
 from typing import Annotated
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from backend.study_planner import GeneratedPlan, PlannerUnavailable, generate_study_plan
 
 
 class GroupResponse(BaseModel):
@@ -15,12 +17,19 @@ class GroupResponse(BaseModel):
     memberCount: int
 
 
+class StudyPlanRequest(BaseModel):
+    topic: str = Field(min_length=1, max_length=120)
+    hours: float = Field(ge=0.25, le=12)
+    goal: str = Field(min_length=1, max_length=400)
+
+
 app = FastAPI(title="Study Group Finder API")
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 GROUPS = (
@@ -76,3 +85,25 @@ def list_groups(
         for group in GROUPS
         if group.courseCode.casefold() == requested_course
     ]
+
+
+@app.post("/study-plans", response_model=GeneratedPlan)
+def create_study_plan(request: StudyPlanRequest) -> GeneratedPlan:
+    topic = request.topic.strip()
+    goal = request.goal.strip()
+
+    if not topic or not goal:
+        raise HTTPException(
+            status_code=422,
+            detail="Enter a study topic and goal.",
+        )
+
+    try:
+        return generate_study_plan(topic, request.hours, goal)
+    except PlannerUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Could not generate a study plan. Please try again.",
+        ) from error

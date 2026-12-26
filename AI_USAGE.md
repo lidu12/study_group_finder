@@ -126,3 +126,6 @@ Each team member must personally confirm their declaration, AI-use level, and ty
 ## Final Firebase emulator assignment — AI usage
 
 OpenAI Codex assisted with adapting `lib/main.dart` to select the local Auth and Firestore emulators for development and flagged web runs, adding the `firebase.json` emulator configuration, drafting `rules-tests/profiles.test.mjs` against the existing `firestore.rules`, and updating the development instructions. The AI-drafted initialization and test code were adopted. Verification performed for this change is recorded only after commands are actually run; the initial npm dependency installation stalled, Java is unavailable, and Flutter verification had not completed at the time this entry was written. No emulator test result or Chrome manual verification is claimed.
+
+**Lidiya - **Levels 1–2:** Used ChatGPT to understand Gemini integration and troubleshoot API errors.
+- **Level 3:** Used ChatGPT to assist with drafting the planner implementation and tests. I verified the generated study plan in Chrome and checked the implementation by running the Flutter analyzer and tests.

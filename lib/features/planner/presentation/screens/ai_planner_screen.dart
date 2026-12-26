@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../data/rest_planner_repository.dart';
 import '../controllers/planner_controller.dart';
 
 class AiPlannerScreen extends ConsumerStatefulWidget {
@@ -12,11 +14,14 @@ class AiPlannerScreen extends ConsumerStatefulWidget {
 }
 
 class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
-  final _topicController = TextEditingController(text: 'Mobile App Architecture & State');
+  final _topicController = TextEditingController(
+    text: 'Mobile App Architecture & State',
+  );
+
   double _hours = 3.0;
   String _selectedGoal = 'Exam Preparation';
 
-  final _goals = [
+  static const _goals = [
     'Exam Preparation',
     'Concept Mastery',
     'Lab Assignment',
@@ -29,23 +34,52 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
     super.dispose();
   }
 
-  void _generate() {
+  Future<void> _generate() async {
     final topic = _topicController.text.trim();
-    if (topic.isEmpty) {
+
+    if (topic.isEmpty || topic.length > 120) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please enter a study subject or topic'),
+          content: Text('Enter a study topic between 1 and 120 characters.'),
           backgroundColor: AppColors.error,
         ),
       );
       return;
     }
 
-    ref.read(plannerControllerProvider.notifier).generatePlan(
-      topic: topic,
-      hours: _hours,
-      goal: _selectedGoal,
+    final hours = _hours;
+    final goal = _selectedGoal;
+
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Generate an AI study plan?'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'Your topic, study goal, and available study time will be sent '
+            'to our server and Google Gemini to generate your plan.\n\n'
+            'Please leave out personal information. AI can make mistakes, '
+            'so check the plan before using it.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Generate plan'),
+          ),
+        ],
+      ),
     );
+
+    if (!mounted || agreed != true) return;
+
+    await ref
+        .read(plannerControllerProvider.notifier)
+        .generatePlan(topic: topic, hours: hours, goal: goal);
   }
 
   @override
@@ -58,37 +92,45 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
           children: [
             Icon(Icons.auto_awesome, color: AppColors.primary, size: 22),
             SizedBox(width: 8),
-            Text('AI Study Planner'),
+            Flexible(child: Text('AI Study Planner')),
           ],
         ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Reset Form',
-            onPressed: () => ref.read(plannerControllerProvider.notifier).reset(),
+            tooltip: 'Clear generated plan',
+            onPressed: planState.isLoading
+                ? null
+                : () => ref.read(plannerControllerProvider.notifier).reset(),
           ),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // AI Info Banner
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: AppColors.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.2),
+                ),
               ),
               child: const Row(
                 children: [
-                  Icon(Icons.psychology_outlined, color: AppColors.primary, size: 28),
+                  Icon(
+                    Icons.psychology_outlined,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
                   SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'AI Assistant generates tailored agendas with balanced study blocks and brain breaks.',
+                      'Create an AI-generated agenda with study blocks '
+                      'and breaks.',
                       style: AppTextStyles.bodySecondary,
                     ),
                   ),
@@ -96,96 +138,95 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
               ),
             ),
             const SizedBox(height: 20),
-
-            // Subject / Topic Input
             const Text('Study Topic', style: AppTextStyles.h3),
             const SizedBox(height: 8),
             TextField(
               controller: _topicController,
               decoration: const InputDecoration(
+                labelText: 'Study topic',
                 hintText: 'e.g., Software Testing & Riverpod Patterns',
                 prefixIcon: Icon(Icons.lightbulb_outline),
               ),
             ),
             const SizedBox(height: 20),
-
-            // Available Time Slider
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Available Study Time', style: AppTextStyles.h3),
+                const Expanded(
+                  child: Text('Available Study Time', style: AppTextStyles.h3),
+                ),
+                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     '${_hours.toStringAsFixed(1)} Hours',
-                    style: AppTextStyles.caption.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: AppTextStyles.caption.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
             Slider(
               value: _hours,
-              min: 1.0,
-              max: 6.0,
+              min: 1,
+              max: 6,
               divisions: 10,
               label: '${_hours.toStringAsFixed(1)} hrs',
               activeColor: AppColors.primary,
-              onChanged: (val) => setState(() => _hours = val),
+              onChanged: (value) => setState(() => _hours = value),
             ),
             const SizedBox(height: 16),
-
-            // Learning Goal Selection
             const Text('Learning Goal', style: AppTextStyles.h3),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              children: _goals.map((g) {
-                final isSelected = _selectedGoal == g;
-                return ChoiceChip(
-                  label: Text(g),
-                  selected: isSelected,
-                  selectedColor: AppColors.primary.withValues(alpha: 0.15),
-                  onSelected: (_) => setState(() => _selectedGoal = g),
-                );
-              }).toList(),
+              children: [
+                for (final goal in _goals)
+                  ChoiceChip(
+                    label: Text(goal),
+                    selected: _selectedGoal == goal,
+                    selectedColor: AppColors.primary.withValues(alpha: 0.15),
+                    onSelected: (_) => setState(() => _selectedGoal = goal),
+                  ),
+              ],
             ),
             const SizedBox(height: 24),
-
-            // Generate Button
             ElevatedButton.icon(
               onPressed: planState.isLoading ? null : _generate,
-              icon: planState.isLoading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : const Icon(Icons.auto_awesome),
-              label: Text(planState.isLoading ? 'Generating Agenda...' : 'Generate Study Plan'),
+              icon: const Icon(Icons.auto_awesome),
+              label: Text(
+                planState.isLoading
+                    ? 'Generating Agenda...'
+                    : 'Generate Study Plan',
+              ),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
             ),
             const SizedBox(height: 28),
-
-            // Generated Agenda Output
             planState.when(
               data: (plan) {
-                if (plan == null) {
-                  return const SizedBox.shrink();
-                }
+                if (plan == null) return const SizedBox.shrink();
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Generated Agenda', style: AppTextStyles.h2),
+                        const Expanded(
+                          child: Text(
+                            'Generated Agenda',
+                            style: AppTextStyles.h2,
+                          ),
+                        ),
                         Text(
                           '${plan.items.length} Blocks',
                           style: AppTextStyles.caption,
@@ -200,13 +241,21 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final item = plan.items[index];
+                        final accent = item.isBreak
+                            ? AppColors.secondary
+                            : AppColors.primary;
+
                         return Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: item.isBreak ? AppColors.surfaceVariant : AppColors.surface,
+                            color: item.isBreak
+                                ? AppColors.surfaceVariant
+                                : AppColors.surface,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: item.isBreak ? AppColors.secondary.withValues(alpha: 0.4) : AppColors.border,
+                              color: item.isBreak
+                                  ? accent.withValues(alpha: 0.4)
+                                  : AppColors.border,
                             ),
                           ),
                           child: Row(
@@ -214,9 +263,7 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
                             children: [
                               CircleAvatar(
                                 radius: 14,
-                                backgroundColor: item.isBreak
-                                    ? AppColors.secondary
-                                    : AppColors.primary,
+                                backgroundColor: accent,
                                 child: Text(
                                   '${item.order}',
                                   style: const TextStyle(
@@ -232,19 +279,21 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
                                         Expanded(
                                           child: Text(
                                             item.title,
-                                            style: AppTextStyles.h3.copyWith(fontSize: 15),
+                                            style: AppTextStyles.h3.copyWith(
+                                              fontSize: 15,
+                                            ),
                                           ),
                                         ),
+                                        const SizedBox(width: 8),
                                         Text(
                                           '${item.durationMinutes} min',
                                           style: AppTextStyles.caption.copyWith(
                                             fontWeight: FontWeight.bold,
-                                            color: item.isBreak ? AppColors.secondary : AppColors.primary,
+                                            color: accent,
                                           ),
                                         ),
                                       ],
@@ -267,17 +316,22 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
               },
               loading: () => const Center(
                 child: Padding(
-                  padding: EdgeInsets.all(32.0),
+                  padding: EdgeInsets.all(32),
                   child: CircularProgressIndicator(),
                 ),
               ),
-              error: (err, _) => Container(
+              error: (error, _) => Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text('Error generating plan: $err', style: const TextStyle(color: AppColors.error)),
+                child: Text(
+                  error is PlannerRequestFailure
+                      ? error.message
+                      : 'Could not generate a study plan. Please try again.',
+                  style: const TextStyle(color: AppColors.error),
+                ),
               ),
             ),
           ],
