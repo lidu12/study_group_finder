@@ -92,3 +92,30 @@ To run the FastAPI tests after setting up the backend environment:
 
 See [MILESTONE.md](MILESTONE.md) for the verification results and each
 team member's contributions.
+
+## Development Firebase
+
+The development app can use local Firebase emulators. From the repository
+root, start the Auth and Firestore emulators with:
+
+```powershell
+firebase emulators:start --only auth,firestore --project demo-study-group-finder
+```
+
+In another terminal, run the Flutter web app in Chrome against those emulators:
+
+```powershell
+flutter run -d chrome --web-port 5173 --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+The Auth emulator uses port `9099`, Firestore uses `8081`, and the Emulator UI
+uses `4000` at [http://127.0.0.1:4000](http://127.0.0.1:4000).
+
+To run the Firestore profile security-rules tests, with Java and Firebase CLI
+available, run this from the repository root:
+
+```powershell
+firebase emulators:exec --only firestore --project demo-study-group-finder "node --test rules-tests/profiles.test.mjs"
+```
+
+The tests load the repository's current `firestore.rules` file.
