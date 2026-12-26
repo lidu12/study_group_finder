@@ -123,3 +123,6 @@ Each team member is responsible for understanding, reviewing, explaining, and ve
 | Ruth Zelalem | Saved course filter, local persistence repository, related tests, and session test review | yes | Ruth Zelalem — 16 December 2026 |
 | Tsion Bizuayehu | Session widget tests, session creation and RSVP behavior, and review of the FastAPI and Flutter REST work | yes| Tsion Bizuayehu — 16 December 2026 |
 Each team member must personally confirm their declaration, AI-use level, and typed signature before final submission.
+## Final Firebase emulator assignment — AI usage
+
+OpenAI Codex assisted with adapting `lib/main.dart` to select the local Auth and Firestore emulators for development and flagged web runs, adding the `firebase.json` emulator configuration, drafting `rules-tests/profiles.test.mjs` against the existing `firestore.rules`, and updating the development instructions. The AI-drafted initialization and test code were adopted. Verification performed for this change is recorded only after commands are actually run; the initial npm dependency installation stalled, Java is unavailable, and Flutter verification had not completed at the time this entry was written. No emulator test result or Chrome manual verification is claimed.
