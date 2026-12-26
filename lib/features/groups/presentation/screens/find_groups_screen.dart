@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../groups_provider.dart';
+import '../../../../core/mock_data/mock_seeds.dart';
 import '../course_filter_provider.dart';
 import '../group_discovery_provider.dart';
 import '../../../profile/presentation/profile_provider.dart';
@@ -21,36 +22,34 @@ class FindGroupsScreen extends ConsumerStatefulWidget {
 
 class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
   String _searchQuery = '';
-  final Map<String, int> _membershipChanges = {};
+  static final _initialMembership = {
+    for (final seed in MockSeeds.studyGroups)
+      seed['id'] as String: seed['isMember'] as bool,
+  };
 
   StudyGroup _applyLocalMembership(StudyGroup group, StudyGroup? localGroup) {
-    final change = _membershipChanges[group.id] ?? 0;
+    if (localGroup == null) return group;
+    final initialMember = _initialMembership[group.id] ?? group.isMember;
+    final change = (localGroup.isMember ? 1 : 0) - (initialMember ? 1 : 0);
     return group.copyWith(
-      isMember: localGroup?.isMember ?? group.isMember,
+      isMember: localGroup.isMember,
       memberCount: group.memberCount + change,
     );
   }
 
-  void _toggleJoin(StudyGroup group) {
+  Future<void> _toggleJoin(StudyGroup group) async {
     final controller = ref.read(groupsProvider.notifier);
-    final joined = !group.isMember;
-    final change = joined ? 1 : -1;
-    _membershipChanges.update(
-      group.id,
-      (value) => value + change,
-      ifAbsent: () => change,
-    );
-
-    if (ref.read(groupsProvider).any((local) => local.id == group.id)) {
-      controller.toggleMembership(group.id);
-    } else {
-      controller.add(
-        group.copyWith(
-          isMember: joined,
-          memberCount: group.memberCount + (joined ? 1 : -1),
-        ),
+    final bool? joined;
+    try {
+      joined = await controller.toggleMembership(group.id, discovered: group);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save group membership.')),
       );
+      return;
     }
+    if (!mounted || joined == null) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -69,6 +68,7 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String courseCode = 'SEng3112';
+    var saving = false;
 
     showDialog(
       context: context,
@@ -115,24 +115,37 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
               child: const Text('Cancel'),
             ),
             ElevatedButton(
-              onPressed: () {
-                if (nameCtrl.text.trim().isNotEmpty) {
-                  ref
-                      .read(groupsProvider.notifier)
-                      .add(
-                        StudyGroup(
-                          id: 'local_grp_${DateTime.now().microsecondsSinceEpoch}',
-                          name: nameCtrl.text.trim(),
-                          courseCode: courseCode,
-                          courseName: 'Addis Ababa University Course',
-                          description: descCtrl.text.trim().isNotEmpty
-                              ? descCtrl.text.trim()
-                              : 'Collaborative student study group for $courseCode.',
-                          creatorName: ref.read(profileProvider).name,
-                          memberCount: 1,
-                          isMember: true,
-                        ),
-                      );
+              onPressed: () async {
+                if (!saving && nameCtrl.text.trim().isNotEmpty) {
+                  saving = true;
+                  try {
+                    await ref
+                        .read(groupsProvider.notifier)
+                        .add(
+                          StudyGroup(
+                            id: 'local_grp_${DateTime.now().microsecondsSinceEpoch}',
+                            name: nameCtrl.text.trim(),
+                            courseCode: courseCode,
+                            courseName: 'Addis Ababa University Course',
+                            description: descCtrl.text.trim().isNotEmpty
+                                ? descCtrl.text.trim()
+                                : 'Collaborative student study group for $courseCode.',
+                            creatorName: ref.read(profileProvider).name,
+                            memberCount: 1,
+                            isMember: true,
+                          ),
+                        );
+                  } catch (_) {
+                    saving = false;
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Could not save the group.'),
+                      ),
+                    );
+                    return;
+                  }
+                  if (!mounted || !ctx.mounted) return;
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(

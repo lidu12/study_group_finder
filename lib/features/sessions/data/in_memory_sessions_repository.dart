@@ -12,7 +12,7 @@ class InMemorySessionsRepository implements SessionsRepository {
   List<StudySession> read() => _value;
 
   @override
-  void save(List<StudySession> value) {
+  Future<void> save(List<StudySession> value) async {
     _value = List.unmodifiable(value);
   }
 }

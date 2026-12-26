@@ -15,11 +15,24 @@ class SessionDetailsScreen extends ConsumerWidget {
 
   final String sessionId;
 
-  void _toggleJoin(BuildContext context, WidgetRef ref, StudySession session) {
-    ref
-        .read(sessionsProvider.notifier)
-        .toggleRsvp(session.id, ref.read(profileProvider).name);
-    final joined = !session.isJoined;
+  Future<void> _toggleJoin(
+    BuildContext context,
+    WidgetRef ref,
+    StudySession session,
+  ) async {
+    final bool? joined;
+    try {
+      joined = await ref
+          .read(sessionsProvider.notifier)
+          .toggleRsvp(session.id, ref.read(profileProvider).name);
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save your RSVP.')),
+      );
+      return;
+    }
+    if (!context.mounted || joined == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

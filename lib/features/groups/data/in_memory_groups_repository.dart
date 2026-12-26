@@ -12,7 +12,7 @@ class InMemoryGroupsRepository implements GroupsRepository {
   List<StudyGroup> read() => _value;
 
   @override
-  void save(List<StudyGroup> value) {
+  Future<void> save(List<StudyGroup> value) async {
     _value = List.unmodifiable(value);
   }
 }

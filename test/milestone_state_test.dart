@@ -6,7 +6,7 @@ import 'package:study_group_finder/features/sessions/presentation/sessions_provi
 
 // Drafted with OpenAI Codex. Team review pending.
 void main() {
-  test('session creation and RSVP are shared across provider reads', () {
+  test('session creation and RSVP are shared across provider reads', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -21,24 +21,24 @@ void main() {
       maxParticipants: 1,
     );
 
-    controller.add(session);
+    await controller.add(session);
     expect(container.read(sessionsProvider).first.id, session.id);
 
-    controller.toggleRsvp(session.id, name);
+    await controller.toggleRsvp(session.id, name);
     expect(container.read(sessionsProvider).first.isJoined, isTrue);
     expect(container.read(sessionsProvider).first.memberNames, [name]);
 
-    controller.toggleRsvp(session.id, 'Updated profile name');
+    await controller.toggleRsvp(session.id, 'Updated profile name');
     expect(container.read(sessionsProvider).first.isJoined, isFalse);
     expect(container.read(sessionsProvider).first.memberNames, isEmpty);
   });
 
-  test('group membership updates its count and leaves seeds intact', () {
+  test('group membership updates its count and leaves seeds intact', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
     final group = container.read(groupsProvider).first;
-    container.read(groupsProvider.notifier).toggleMembership(group.id);
+    await container.read(groupsProvider.notifier).toggleMembership(group.id);
 
     final updated = container.read(groupsProvider).first;
     expect(updated.isMember, isFalse);
