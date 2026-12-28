@@ -1,16 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../data/in_memory/in_memory_planner_repository.dart';
+import 'package:http/http.dart' as http;
+
+import '../../data/rest_planner_repository.dart';
 import '../../domain/models/study_plan.dart';
 import '../../domain/repositories/planner_repository.dart';
 
-// Provider for the abstract repository
 final plannerRepositoryProvider = Provider<PlannerRepository>((ref) {
-  return InMemoryPlannerRepository();
+  final client = http.Client();
+  ref.onDispose(client.close);
+
+  const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://127.0.0.1:8000',
+  );
+
+  return RestPlannerRepository(
+    client,
+    Uri.parse(baseUrl).resolve('/study-plans'),
+  );
 });
 
-// StateNotifier for generating and caching the active study plan
 class PlannerController extends StateNotifier<AsyncValue<StudyPlan?>> {
-  PlannerController(this._repository) : super(const AsyncValue.data(null));
+  PlannerController(this._repository)
+    : super(const AsyncValue.data(null));
 
   final PlannerRepository _repository;
 
@@ -20,15 +32,17 @@ class PlannerController extends StateNotifier<AsyncValue<StudyPlan?>> {
     required String goal,
   }) async {
     state = const AsyncValue.loading();
+
     try {
       final plan = await _repository.generateStudyPlan(
         topic: topic,
         hours: hours,
         goal: goal,
       );
-      state = AsyncValue.data(plan);
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
+
+      if (mounted) state = AsyncValue.data(plan);
+    } catch (error, stackTrace) {
+      if (mounted) state = AsyncValue.error(error, stackTrace);
     }
   }
 
@@ -37,10 +51,8 @@ class PlannerController extends StateNotifier<AsyncValue<StudyPlan?>> {
   }
 }
 
-// Controller Provider
 final plannerControllerProvider =
     StateNotifierProvider<PlannerController, AsyncValue<StudyPlan?>>((ref) {
-  final repository = ref.watch(plannerRepositoryProvider);
-  return PlannerController(repository);
-});
-
+      final repository = ref.watch(plannerRepositoryProvider);
+      return PlannerController(repository);
+    });

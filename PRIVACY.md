@@ -40,6 +40,10 @@ app or browser site data to remove these records.
 The selected course code is sent to FastAPI for filtering. The endpoint
 does not write it to a database. Local development server logs may show
 the request URL.
+When you confirm the AI Study Planner prompt, the app sends your study
+topic, goal, and available study time to the project's FastAPI server.
+The server sends those inputs to Google Gemini to generate a plan.
+Please leave personal information out of these fields.
 
 ## Deletion and updates
 
