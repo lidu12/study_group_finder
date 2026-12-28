@@ -29,6 +29,12 @@ can access project data through the Firebase Console.
 The saved Find Groups filter is kept on the device or in the browser
 using SharedPreferences. FastAPI uses a fixed set of sample groups.
 
+Joined group records, locally created groups and sessions, and RSVP
+details are stored on this device or browser. This includes display
+names attached to local groups and sessions. The app keeps separate
+local records for guest use and each signed-in account. Clear the
+app or browser site data to remove these records.
+
 ## Information sent without being saved in a database
 
 The selected course code is sent to FastAPI for filtering. The endpoint
@@ -53,6 +59,7 @@ The team will publish changes to this policy in `PRIVACY.md`.
 | Selected courses and availability | Yes | Restore profile preferences after reopening the app | Cloud Firestore | Students choose which courses and times to add. | HTTPS | Deselect courses or remove availability in Profile. |
 | Course code sent to FastAPI | Yes | Filter sample groups | Local FastAPI server | Yes | Local HTTP in development | The endpoint does not persist the selection. |
 | Last selected Find Groups filter | No | Restore the selected filter after restart | SharedPreferences | Yes | Stored locally | Clear app or browser site data. |
+| Joined and created groups, created sessions, and RSVPs | Local storage for these actions | Restore activity after restart | SharedPreferences, separated by account | Yes | Stored locally | Clear app or browser site data. |
 
 ## Where to find this in the code
 
@@ -60,6 +67,7 @@ The team will publish changes to this policy in `PRIVACY.md`.
 - Firestore profile storage: `lib/features/profile/data/firestore_profile_repository.dart`
 - Profile access rules: `firestore.rules`
 - FastAPI requests: `lib/features/groups/data/rest_group_discovery_repository.dart`
+- Local groups and sessions: `lib/core/storage/local_activity_storage.dart`
 - Saved course filter: `lib/features/groups/data/shared_preferences_course_filter_repository.dart`
 
 ## Permissions
