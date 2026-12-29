@@ -31,6 +31,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   TimeOfDay _selectedTime = const TimeOfDay(hour: 14, minute: 0);
   int _maxParticipants = 5;
   bool _useGps = false;
+  bool _publishing = false;
 
   @override
   void dispose() {
@@ -56,36 +57,48 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     );
   }
 
-  void _publishSession() {
-    if (!_formKey.currentState!.validate()) return;
+  Future<void> _publishSession() async {
+    if (_publishing || !_formKey.currentState!.validate()) return;
+    setState(() => _publishing = true);
 
     final formattedDate =
         '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
     final formattedTime = _selectedTime.format(context);
 
     final organizerName = ref.read(profileProvider).name;
-    ref
-        .read(sessionsProvider.notifier)
-        .add(
-          StudySession(
-            id: 'sess_${DateTime.now().microsecondsSinceEpoch}',
-            courseCode: _selectedCourse,
-            topic: _topicController.text.trim(),
-            date: formattedDate,
-            startTime: formattedTime,
-            endTime: TimeOfDay(
-              hour: (_selectedTime.hour + 2) % 24,
-              minute: _selectedTime.minute,
-            ).format(context),
-            meetingPlace: _locationController.text.trim(),
-            organizerName: organizerName,
-            memberNames: [organizerName],
-            isJoined: true,
-            latitude: _useGps ? 9.0353 : null,
-            longitude: _useGps ? 38.7628 : null,
-            maxParticipants: _maxParticipants,
-          ),
-        );
+    try {
+      await ref
+          .read(sessionsProvider.notifier)
+          .add(
+            StudySession(
+              id: 'sess_${DateTime.now().microsecondsSinceEpoch}',
+              courseCode: _selectedCourse,
+              topic: _topicController.text.trim(),
+              date: formattedDate,
+              startTime: formattedTime,
+              endTime: TimeOfDay(
+                hour: (_selectedTime.hour + 2) % 24,
+                minute: _selectedTime.minute,
+              ).format(context),
+              meetingPlace: _locationController.text.trim(),
+              organizerName: organizerName,
+              memberNames: [organizerName],
+              isJoined: true,
+              latitude: _useGps ? 9.0353 : null,
+              longitude: _useGps ? 38.7628 : null,
+              maxParticipants: _maxParticipants,
+            ),
+          );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save the study session.')),
+      );
+      return;
+    } finally {
+      if (mounted) setState(() => _publishing = false);
+    }
+    if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -294,7 +307,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
 
               // Publish Button
               ElevatedButton(
-                onPressed: _publishSession,
+                onPressed: _publishing ? null : _publishSession,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),

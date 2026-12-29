@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -17,7 +16,8 @@ import 'firebase_options.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final useEmulators = appFlavor == 'development' ||
+  final useEmulators =
+      appFlavor == 'development' ||
       (kIsWeb && const bool.fromEnvironment('USE_FIREBASE_EMULATORS'));
 
   if (useEmulators) {
@@ -26,8 +26,8 @@ Future<void> main() async {
     final host = emulatorHost.isNotEmpty
         ? emulatorHost
         : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-            ? '10.0.2.2'
-            : '127.0.0.1';
+        ? '10.0.2.2'
+        : '127.0.0.1';
 
     if (kIsWeb) {
       await Firebase.initializeApp(
@@ -39,9 +39,7 @@ Future<void> main() async {
         ),
       );
     } else {
-      await Firebase.initializeApp(
-        demoProjectId: 'demo-study-group-finder',
-      );
+      await Firebase.initializeApp(demoProjectId: 'demo-study-group-finder');
     }
 
     await FirebaseAuth.instance.useAuthEmulator(host, 9099);
@@ -55,9 +53,7 @@ Future<void> main() async {
   runApp(
     ProviderScope(
       overrides: [
-        profileAccountProvider.overrideWith(
-          (ref) => ref.watch(authProvider),
-        ),
+        profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
       ],
       child: const StudyGroupFinderApp(),
     ),
