@@ -9,7 +9,7 @@ class AppColors {
   static const Color primaryDark = Color(0xFF172554);
 
   // Secondary & Accents (Emerald / Amber)
-  static const Color secondary = Color(0xFF0D9488);
+  static const Color secondary = Color(0xFF0F766E);
   static const Color accent = Color(0xFFF59E0B);
 
   // Neutral Backgrounds & Surfaces
@@ -19,8 +19,8 @@ class AppColors {
 
   // Text Colors
   static const Color textPrimary = Color(0xFF0F172A);
-  static const Color textSecondary = Color(0xFF64748B);
-  static const Color textMuted = Color(0xFF94A3B8);
+  static const Color textSecondary = Color(0xFF526177);
+  static const Color textMuted = Color(0xFF5B677A);
 
   // Borders & Dividers
   static const Color border = Color(0xFFE2E8F0);
@@ -32,4 +32,3 @@ class AppColors {
   static const Color warning = Color(0xFFF59E0B);
   static const Color info = Color(0xFF3B82F6);
 }
-

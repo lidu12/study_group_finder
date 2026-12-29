@@ -136,6 +136,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                       ),
                       IconButton(
                         icon: const Icon(Icons.close),
+                        tooltip: 'Close availability form',
                         onPressed: () => Navigator.pop(sheetContext),
                       ),
                     ],

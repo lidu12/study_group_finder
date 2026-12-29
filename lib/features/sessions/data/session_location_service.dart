@@ -49,9 +49,13 @@ class AndroidSessionLocationService implements SessionLocationService {
           'enter the meeting place manually.',
         );
       case LocationPermission.denied:
+        throw const SessionLocationFailure(
+          'Location permission was denied. '
+          'Enter the meeting place manually.',
+        );
       case LocationPermission.unableToDetermine:
         throw const SessionLocationFailure(
-          'Location permission was unavailable. '
+          'Could not check location permission. '
           'Enter the meeting place manually.',
         );
       case LocationPermission.whileInUse:

@@ -217,6 +217,7 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear),
+                        tooltip: 'Clear search',
                         onPressed: () => setState(() => _searchQuery = ''),
                       )
                     : null,
@@ -365,10 +366,13 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Created by ${group.creatorName}',
-                                  style: AppTextStyles.caption,
+                                Expanded(
+                                  child: Text(
+                                    'Created by ${group.creatorName}',
+                                    style: AppTextStyles.caption,
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
                                 ElevatedButton(
                                   onPressed: () => _toggleJoin(group),
                                   style: ElevatedButton.styleFrom(
@@ -399,6 +403,8 @@ class _FindGroupsScreenState extends ConsumerState<FindGroupsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'create-study-group',
+        tooltip: 'Create group',
         onPressed: _showCreateGroupDialog,
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,

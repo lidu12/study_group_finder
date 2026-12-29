@@ -33,6 +33,7 @@ class HomeScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_none_outlined),
+            tooltip: 'Notifications',
             onPressed: () {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('No new notifications')),
@@ -92,7 +93,9 @@ class HomeScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('My Study Groups', style: AppTextStyles.h2),
+                const Expanded(
+                  child: Text('My Study Groups', style: AppTextStyles.h2),
+                ),
                 TextButton(
                   onPressed: () => context.go('/find-groups'),
                   child: const Text('View All'),
@@ -169,7 +172,10 @@ class HomeScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Upcoming Sessions', style: AppTextStyles.h2),
+                const Expanded(
+                  child: Text('Upcoming Sessions', style: AppTextStyles.h2),
+                ),
+                const SizedBox(width: 8),
                 Text(
                   '${upcomingSessions.length} Scheduled',
                   style: AppTextStyles.caption,
@@ -219,10 +225,14 @@ class HomeScreen extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            Text(
-                              '${session.date} at ${session.startTime}',
-                              style: AppTextStyles.caption.copyWith(
-                                fontWeight: FontWeight.w600,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${session.date} at ${session.startTime}',
+                                textAlign: TextAlign.end,
+                                style: AppTextStyles.caption.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -262,6 +272,7 @@ class HomeScreen extends ConsumerWidget {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'create-study-session',
         onPressed: () => context.push('/sessions/create'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
