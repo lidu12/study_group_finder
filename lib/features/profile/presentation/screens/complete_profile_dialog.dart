@@ -43,7 +43,8 @@ Future<StudentProfile?> showCompleteProfileDialog(
                 validator: (value) {
                   final number = int.tryParse((value ?? '').trim());
 
-                  if (number == null || number < 1 || number > 5) {
+                  if (number == null ||
+                      !ProfileAvailabilityDomain.isValidStudyYear(number)) {
                     return 'Enter a year from 1 to 5.';
                   }
 

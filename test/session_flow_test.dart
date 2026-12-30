@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:study_group_finder/features/sessions/presentation/sessions_provider.dart';
 import 'package:study_group_finder/main.dart';
 
 void main() {
@@ -71,7 +72,14 @@ Future<void> _openApp(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(800, 1000));
   addTearDown(() => tester.binding.setSurfaceSize(null));
 
-  await tester.pumpWidget(const ProviderScope(child: StudyGroupFinderApp()));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sessionClockProvider.overrideWithValue(() => DateTime(2026, 11, 1)),
+      ],
+      child: const StudyGroupFinderApp(),
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

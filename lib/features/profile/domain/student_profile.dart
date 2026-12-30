@@ -44,3 +44,66 @@ abstract class AvailabilitySlot with _$AvailabilitySlot {
         endTime: seed['endTime'] as String,
       );
 }
+
+class CourseOption {
+  const CourseOption({
+    required this.id,
+    required this.courseCode,
+    required this.courseName,
+  });
+
+  factory CourseOption.fromSeed(Map<String, dynamic> seed) => CourseOption(
+    id: seed['id'] as String,
+    courseCode: seed['courseCode'] as String,
+    courseName: seed['courseName'] as String,
+  );
+
+  final String id;
+  final String courseCode;
+  final String courseName;
+
+  String get label => '$courseCode - $courseName';
+}
+
+abstract final class ProfileAvailabilityDomain {
+  static const List<String> weekDays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const String defaultDay = 'Monday';
+  static const int defaultStartHour = 14;
+  static const int defaultStartMinute = 0;
+  static const int defaultEndHour = 16;
+  static const int defaultEndMinute = 0;
+  static const int minStudyYear = 1;
+  static const int maxStudyYear = 5;
+
+  static String formatTime24(int hour, int minute) {
+    final hourText = hour.toString().padLeft(2, '0');
+    final minuteText = minute.toString().padLeft(2, '0');
+    return '$hourText:$minuteText';
+  }
+
+  static AvailabilitySlot createSlot({
+    required String dayOfWeek,
+    required int startHour,
+    required int startMinute,
+    required int endHour,
+    required int endMinute,
+  }) {
+    return AvailabilitySlot(
+      dayOfWeek: dayOfWeek,
+      startTime: formatTime24(startHour, startMinute),
+      endTime: formatTime24(endHour, endMinute),
+    );
+  }
+
+  static bool isValidStudyYear(int year) =>
+      year >= minStudyYear && year <= maxStudyYear;
+}

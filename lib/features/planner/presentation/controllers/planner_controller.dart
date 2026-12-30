@@ -26,6 +26,9 @@ class PlannerController extends StateNotifier<AsyncValue<StudyPlan?>> {
 
   final PlannerRepository _repository;
 
+  String? normalizeTopic(String rawTopic) =>
+      StudyPlanRules.normalizeValidTopic(rawTopic);
+
   Future<void> generatePlan({
     required String topic,
     required double hours,

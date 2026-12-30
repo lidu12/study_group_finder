@@ -20,6 +20,8 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>((ref) {
   );
 });
 
+final sessionClockProvider = Provider<SessionClock>((ref) => DateTime.now);
+
 final sessionsProvider =
     StateNotifierProvider<SessionsController, List<StudySession>>((ref) {
       final account = ref.watch(profileAccountProvider);
@@ -27,7 +29,54 @@ final sessionsProvider =
         ref.watch(sessionsRepositoryProvider),
         () => ref.read(profileProvider).name,
         canSave: !account.isLoading && !account.hasError,
+        clock: ref.watch(sessionClockProvider),
       );
+    });
+
+final sessionsAsyncProvider = Provider<AsyncValue<List<StudySession>>>((ref) {
+  final account = ref.watch(profileAccountProvider);
+  if (account.isLoading) return const AsyncLoading<List<StudySession>>();
+  if (account.hasError) {
+    return AsyncError<List<StudySession>>(
+      account.error!,
+      account.stackTrace ?? StackTrace.empty,
+    );
+  }
+  return AsyncData(ref.watch(sessionsProvider));
+});
+
+final upcomingSessionsProvider = Provider<AsyncValue<List<StudySession>>>((ref) {
+  final now = ref.watch(sessionClockProvider)();
+  return ref
+      .watch(sessionsAsyncProvider)
+      .whenData((sessions) => filterUpcomingSessions(sessions, now: now));
+});
+
+class SessionDetailsState {
+  const SessionDetailsState({required this.session, required this.attendees});
+
+  final StudySession session;
+  final List<SessionAttendee> attendees;
+
+  bool get isJoined => session.isJoined;
+  bool get canToggleRsvp => session.canToggleRsvp;
+}
+
+final sessionDetailsProvider = Provider.autoDispose
+    .family<AsyncValue<SessionDetailsState?>, String>((ref, sessionId) {
+      final currentUserName = ref.watch(
+        profileProvider.select((profile) => profile.name),
+      );
+      return ref.watch(sessionsAsyncProvider).whenData((sessions) {
+        final session = sessions
+            .where((item) => item.id == sessionId)
+            .firstOrNull;
+        if (session == null) return null;
+        return SessionDetailsState(
+          session: session,
+          attendees: session.attendeesFor(currentUserName),
+        );
+      });
     });
 
 // Drafted with OpenAI Codex. Team review pending.
@@ -36,12 +85,15 @@ class SessionsController extends StateNotifier<List<StudySession>> {
     this._repository,
     this._organizerName, {
     required this._canSave,
-  }) : super(_repository.read());
+    SessionClock? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(_repository.read());
 
   final SessionsRepository _repository;
 
   final bool _canSave;
   final String Function() _organizerName;
+  final SessionClock _clock;
   final _writes = LocalWriteQueue();
 
   Future<void> _save(List<StudySession> value) async {
@@ -66,7 +118,8 @@ class SessionsController extends StateNotifier<List<StudySession>> {
     required int maxParticipants,
     double? latitude,
     double? longitude,
-  }) {
+  }) async {
+    validateFutureSessionStart(start, now: _clock());
     final organizerName = _organizerName();
     final date =
         '${start.year}-'
@@ -91,12 +144,12 @@ class SessionsController extends StateNotifier<List<StudySession>> {
     );
   }
 
-  Future<bool?> toggleRsvp(String id, String attendeeName) {
+  Future<bool?> toggleRsvp(String id, [String? attendeeName]) {
     return _writes.run(() async {
       final sessions = _repository.read();
       final session = sessions.where((item) => item.id == id).firstOrNull;
       if (session == null) return null;
-      final updated = _toggle(session, attendeeName);
+      final updated = session.toggledRsvp(attendeeName ?? _organizerName());
       if (updated == session) return null;
       await _save([
         for (final item in sessions)
@@ -104,20 +157,5 @@ class SessionsController extends StateNotifier<List<StudySession>> {
       ]);
       return updated.isJoined;
     });
-  }
-
-  StudySession _toggle(StudySession session, String attendeeName) {
-    final names = [...session.memberNames];
-    // The demo attendee occupies the first slot when joined.
-    if (session.isJoined) {
-      if (names.isNotEmpty) names.removeAt(0);
-    } else {
-      if (session.maxParticipants case final limit?
-          when names.length >= limit) {
-        return session;
-      }
-      names.insert(0, attendeeName);
-    }
-    return session.copyWith(isJoined: !session.isJoined, memberNames: names);
   }
 }

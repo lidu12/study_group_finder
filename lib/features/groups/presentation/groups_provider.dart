@@ -26,17 +26,46 @@ final groupsProvider =
       return GroupsController(
         ref.watch(groupsRepositoryProvider),
         canSave: !account.isLoading && !account.hasError,
+        creatorName: () => ref.read(profileProvider).name,
       );
     });
 
+final myStudyGroupsProvider = Provider<List<StudyGroup>>((ref) {
+  return ref
+      .watch(groupsProvider)
+      .where((group) => group.isMember)
+      .toList(growable: false);
+});
+
+final myStudyGroupsAsyncProvider = Provider<AsyncValue<List<StudyGroup>>>((ref) {
+  final account = ref.watch(profileAccountProvider);
+  if (account.isLoading) {
+    return const AsyncValue.loading();
+  }
+  if (account.hasError) {
+    return AsyncValue.error(
+      account.error!,
+      account.stackTrace ?? StackTrace.current,
+    );
+  }
+  return AsyncValue.data(ref.watch(myStudyGroupsProvider));
+});
+
 // Drafted with OpenAI Codex. Team review pending.
 class GroupsController extends StateNotifier<List<StudyGroup>> {
-  GroupsController(this._repository, {required this._canSave})
-    : super(_repository.read());
+  GroupsController(
+    this._repository, {
+    required this._canSave,
+    String Function()? creatorName,
+  }) : _creatorName = creatorName ?? _defaultCreatorName,
+       super(_repository.read());
+
+  static String _defaultCreatorName() => 'Student';
 
   final GroupsRepository _repository;
 
   final bool _canSave;
+  final String Function() _creatorName;
   final _writes = LocalWriteQueue();
 
   Future<void> _save(List<StudyGroup> value) async {
@@ -52,6 +81,32 @@ class GroupsController extends StateNotifier<List<StudyGroup>> {
   Future<void> add(StudyGroup group) =>
       _writes.run(() => _save([group, ..._repository.read()]));
 
+  Future<void> createGroup({
+    required String name,
+    required String courseCode,
+    String description = '',
+  }) {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'Group name cannot be empty.');
+    }
+    final trimmedDescription = description.trim();
+    return add(
+      StudyGroup(
+        id: '${StudyGroupDomain.localIdPrefix}${DateTime.now().microsecondsSinceEpoch}',
+        name: trimmedName,
+        courseCode: courseCode,
+        courseName: 'Addis Ababa University Course',
+        description: trimmedDescription.isNotEmpty
+            ? trimmedDescription
+            : 'Collaborative student study group for $courseCode.',
+        creatorName: _creatorName(),
+        memberCount: 1,
+        isMember: true,
+      ),
+    );
+  }
+
   Future<bool?> toggleMembership(String id, {StudyGroup? discovered}) {
     return _writes.run(() async {
       final groups = _repository.read();
@@ -59,17 +114,13 @@ class GroupsController extends StateNotifier<List<StudyGroup>> {
       final group = saved ?? discovered;
       if (group == null) return null;
 
-      final isMember = !group.isMember;
-      final updated = (discovered ?? group).copyWith(
-        isMember: isMember,
-        memberCount: group.memberCount + (isMember ? 1 : -1),
-      );
+      final updated = group.toggledMembership(discovered: discovered);
       await _save([
         if (saved == null) updated,
         for (final item in groups)
           if (item.id == id) updated else item,
       ]);
-      return isMember;
+      return updated.isMember;
     });
   }
 }

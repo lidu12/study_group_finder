@@ -4,114 +4,101 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
-import '../../../../core/mock_data/mock_seeds.dart';
 import '../../../auth/domain/auth_repository.dart';
-import '../../../auth/presentation/auth_controller.dart';
-import '../../../auth/presentation/auth_provider.dart';
 import '../../domain/student_profile.dart';
-import '../profile_provider.dart';
+import '../profile_controller.dart';
 import 'complete_profile_dialog.dart';
 
-class ProfileCoursesScreen extends ConsumerStatefulWidget {
+class ProfileCoursesScreen extends ConsumerWidget {
   const ProfileCoursesScreen({super.key});
 
-  @override
-  ConsumerState<ProfileCoursesScreen> createState() =>
-      _ProfileCoursesScreenState();
-}
-
-class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
-  bool _saving = false;
-
-  Future<void> _saveChange(Future<void> Function() save) async {
-    if (_saving) return;
-
-    setState(() => _saving = true);
-
+  Future<void> _saveChange(
+    BuildContext context,
+    Future<void> Function() save,
+  ) async {
     try {
       await save();
     } catch (_) {
-      if (!mounted) return;
-
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Could not save your profile. Please try again.'),
         ),
       );
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
     }
   }
 
-  Future<void> _toggleCourse(String courseId) {
-    return _saveChange(
-      () => ref.read(profileProvider.notifier).toggleCourse(courseId),
-    );
-  }
-
-  Future<void> _removeSlot(AvailabilitySlot slot) {
-    return _saveChange(
-      () => ref.read(profileProvider.notifier).removeAvailability(slot),
-    );
-  }
-
-  Future<void> _completeProfile(AuthAccount account) async {
+  Future<void> _completeProfile(
+    BuildContext context,
+    ProfileCoursesController controller,
+    AuthAccount account,
+  ) async {
     final profile = await showCompleteProfileDialog(
       context,
       email: account.email,
     );
 
-    if (!mounted || profile == null) return;
+    if (!context.mounted || profile == null) return;
 
     await _saveChange(
-      () => ref
-          .read(profileProvider.notifier)
-          .completeProfile(account.uid, profile),
+      context,
+      () => controller.completeProfile(account.uid, profile),
     );
   }
 
-  Future<void> _handleAuthButton(bool signedIn) async {
+  Future<void> _handleAuthButton(
+    BuildContext context,
+    ProfileCoursesController controller,
+    bool signedIn,
+  ) async {
     if (!signedIn) {
       context.go('/login');
       return;
     }
 
     try {
-      await ref.read(authControllerProvider).signOut();
-
-      if (!mounted) return;
-
-      ref.invalidate(profileProvider);
+      await controller.signOut();
+      if (!context.mounted) return;
       context.go('/login');
     } on AuthFailure catch (error) {
-      if (!mounted) return;
-
+      if (!context.mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
-  void _showAddSlotDialog() {
-    String selectedDay = 'Monday';
-    TimeOfDay startTime = const TimeOfDay(hour: 14, minute: 0);
-    TimeOfDay endTime = const TimeOfDay(hour: 16, minute: 0);
+  void _showAddSlotDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) {
+    var selectedDay = ProfileAvailabilityDomain.defaultDay;
+    var startTime = const TimeOfDay(
+      hour: ProfileAvailabilityDomain.defaultStartHour,
+      minute: ProfileAvailabilityDomain.defaultStartMinute,
+    );
+    var endTime = const TimeOfDay(
+      hour: ProfileAvailabilityDomain.defaultEndHour,
+      minute: ProfileAvailabilityDomain.defaultEndMinute,
+    );
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (BuildContext sheetContext) {
+      builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (BuildContext context, StateSetter setModalState) {
-            String formatTime(TimeOfDay time) {
-              final hour = time.hour.toString().padLeft(2, '0');
-              final minute = time.minute.toString().padLeft(2, '0');
-              return '$hour:$minute';
-            }
+          builder: (modalContext, setModalState) {
+            final saving = ref.read(profileCoursesControllerProvider);
+            final startText = ProfileAvailabilityDomain.formatTime24(
+              startTime.hour,
+              startTime.minute,
+            );
+            final endText = ProfileAvailabilityDomain.formatTime24(
+              endTime.hour,
+              endTime.minute,
+            );
 
             return Padding(
               padding: EdgeInsets.only(
@@ -145,27 +132,14 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                       labelText: 'Day of the Week',
                       prefixIcon: Icon(Icons.calendar_month),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'Monday', child: Text('Monday')),
-                      DropdownMenuItem(
-                        value: 'Tuesday',
-                        child: Text('Tuesday'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Wednesday',
-                        child: Text('Wednesday'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Thursday',
-                        child: Text('Thursday'),
-                      ),
-                      DropdownMenuItem(value: 'Friday', child: Text('Friday')),
-                      DropdownMenuItem(
-                        value: 'Saturday',
-                        child: Text('Saturday'),
-                      ),
-                      DropdownMenuItem(value: 'Sunday', child: Text('Sunday')),
-                    ],
+                    items: ProfileAvailabilityDomain.weekDays
+                        .map(
+                          (day) => DropdownMenuItem(
+                            value: day,
+                            child: Text(day),
+                          ),
+                        )
+                        .toList(growable: false),
                     onChanged: (val) {
                       if (val != null) {
                         setModalState(() => selectedDay = val);
@@ -178,7 +152,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.access_time),
-                          label: Text('Start: ${formatTime(startTime)}'),
+                          label: Text('Start: $startText'),
                           onPressed: () async {
                             final picked = await showTimePicker(
                               context: sheetContext,
@@ -195,7 +169,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           icon: const Icon(Icons.access_time_filled),
-                          label: Text('End: ${formatTime(endTime)}'),
+                          label: Text('End: $endText'),
                           onPressed: () async {
                             final picked = await showTimePicker(
                               context: sheetContext,
@@ -212,21 +186,23 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                   ),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: _saving
+                    onPressed: saving
                         ? null
                         : () {
-                            final slot = AvailabilitySlot(
-                              dayOfWeek: selectedDay,
-                              startTime: formatTime(startTime),
-                              endTime: formatTime(endTime),
-                            );
-
                             Navigator.pop(sheetContext);
-
                             _saveChange(
+                              context,
                               () => ref
-                                  .read(profileProvider.notifier)
-                                  .addAvailability(slot),
+                                  .read(
+                                    profileCoursesControllerProvider.notifier,
+                                  )
+                                  .addAvailability(
+                                    dayOfWeek: selectedDay,
+                                    startHour: startTime.hour,
+                                    startMinute: startTime.minute,
+                                    endHour: endTime.hour,
+                                    endMinute: endTime.minute,
+                                  ),
                             );
                           },
                     child: const Text('Add Time Slot'),
@@ -240,76 +216,79 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final user = ref.watch(profileProvider);
-    final enrolledCourseIds = user.enrolledCourseIds;
-    final availability = user.availability;
-    final allCourses = MockSeeds.courses;
+  Widget? _buildProfileStatus(
+    BuildContext context,
+    ProfileCoursesState state,
+    ProfileCoursesController controller,
+  ) {
+    final account = state.account;
 
-    final auth = ref.watch(authProvider);
-    final account = auth.valueOrNull;
-    final signedIn = account != null;
-
-    Widget? profileStatus;
-
-    if (auth.isLoading) {
-      profileStatus = const Center(child: CircularProgressIndicator());
-    } else if (auth.hasError) {
-      profileStatus = Center(
+    return switch (state.status) {
+      ProfileCoursesStatus.loadingAuth ||
+      ProfileCoursesStatus.loadingProfile =>
+        const Center(child: CircularProgressIndicator()),
+      ProfileCoursesStatus.authError => Center(
         child: TextButton(
-          onPressed: () => ref.invalidate(authProvider),
+          onPressed: controller.retryAuth,
           child: const Text('Could not check sign-in. Retry'),
         ),
-      );
-    } else if (account == null) {
-      profileStatus = Center(
+      ),
+      ProfileCoursesStatus.signedOut => Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const Text('Sign in to view your profile.'),
             const SizedBox(height: 12),
             ElevatedButton(
-              onPressed: () => _handleAuthButton(false),
+              onPressed: () => _handleAuthButton(context, controller, false),
               child: const Text('Sign In'),
             ),
           ],
         ),
-      );
-    } else {
-      final saved = ref.watch(savedProfileProvider(account.uid));
+      ),
+      ProfileCoursesStatus.profileError => Center(
+        child: TextButton(
+          onPressed: account == null
+              ? null
+              : () => controller.retrySavedProfile(account.uid),
+          child: const Text('Could not load your profile. Retry'),
+        ),
+      ),
+      ProfileCoursesStatus.incompleteProfile => Center(
+        child: ElevatedButton(
+          onPressed: state.saving || account == null
+              ? null
+              : () => _completeProfile(context, controller, account),
+          child: Text(state.saving ? 'Saving…' : 'Complete profile'),
+        ),
+      ),
+      ProfileCoursesStatus.ready => null,
+    };
+  }
 
-      if (saved.isLoading) {
-        profileStatus = const Center(child: CircularProgressIndicator());
-      } else if (saved.hasError) {
-        profileStatus = Center(
-          child: TextButton(
-            onPressed: () {
-              ref.invalidate(savedProfileProvider(account.uid));
-            },
-            child: const Text('Could not load your profile. Retry'),
-          ),
-        );
-      } else if (saved.valueOrNull == null) {
-        profileStatus = Center(
-          child: ElevatedButton(
-            onPressed: _saving ? null : () => _completeProfile(account),
-            child: Text(_saving ? 'Saving…' : 'Complete profile'),
-          ),
-        );
-      }
-    }
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(profileCoursesStateProvider);
+    final controller = ref.read(profileCoursesControllerProvider.notifier);
+    final user = state.profile;
+    final enrolledCourseIds = user.enrolledCourseIds;
+    final availability = user.availability;
+    final profileStatus = _buildProfileStatus(context, state, controller);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile & Courses'),
         actions: [
           IconButton(
-            tooltip: signedIn ? 'Logout' : 'Sign in',
+            tooltip: state.isSignedIn ? 'Logout' : 'Sign in',
             icon: const Icon(Icons.logout),
-            onPressed: _saving || auth.isLoading
+            onPressed: state.isAuthActionDisabled
                 ? null
-                : () => _handleAuthButton(signedIn),
+                : () => _handleAuthButton(
+                    context,
+                    controller,
+                    state.isSignedIn,
+                  ),
           ),
         ],
       ),
@@ -407,19 +386,20 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: allCourses.map((course) {
-                    final isEnrolled = enrolledCourseIds.contains(course['id']);
+                  children: state.courses.map((course) {
+                    final isEnrolled = enrolledCourseIds.contains(course.id);
 
                     return FilterChip(
-                      label: Text(
-                        '${course['courseCode']} - ${course['courseName']}',
-                      ),
+                      label: Text(course.label),
                       selected: isEnrolled,
                       selectedColor: AppColors.primary.withValues(alpha: 0.15),
                       checkmarkColor: AppColors.primary,
-                      onSelected: _saving
+                      onSelected: state.saving
                           ? null
-                          : (_) => _toggleCourse(course['id'] as String),
+                          : (_) => _saveChange(
+                              context,
+                              () => controller.toggleCourse(course.id),
+                            ),
                     );
                   }).toList(),
                 ),
@@ -431,7 +411,9 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                   children: [
                     const Text('Weekly Availability', style: AppTextStyles.h2),
                     TextButton.icon(
-                      onPressed: _saving ? null : _showAddSlotDialog,
+                      onPressed: state.saving
+                          ? null
+                          : () => _showAddSlotDialog(context, ref),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Add Slot'),
                     ),
@@ -496,9 +478,12 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
                                 size: 18,
                                 color: AppColors.textMuted,
                               ),
-                              onPressed: _saving
+                              onPressed: state.saving
                                   ? null
-                                  : () => _removeSlot(slot),
+                                  : () => _saveChange(
+                                      context,
+                                      () => controller.removeAvailability(slot),
+                                    ),
                               tooltip: 'Remove slot',
                             ),
                           ],
