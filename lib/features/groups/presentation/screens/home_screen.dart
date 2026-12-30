@@ -1,32 +1,21 @@
 // State integration drafted with OpenAI Codex. Team review pending.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../groups_provider.dart';
-import '../../../auth/presentation/auth_provider.dart';
-import '../../../profile/presentation/profile_provider.dart';
-import '../../../sessions/presentation/sessions_provider.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../home_controller.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(profileProvider);
-    final account = ref.watch(profileAccountProvider).valueOrNull;
-    final greeting = account == null
-        ? 'Welcome, Guest!'
-        : 'Welcome back, ${user.name}!';
-    final myGroups = ref
-        .watch(groupsProvider)
-        .where((group) => group.isMember)
-        .toList();
-    final upcomingSessions = ref.watch(sessionsAsyncProvider);
+    final state = ref.watch(homeStateProvider);
+    final controller = ref.read(homeControllerProvider);
+    final myGroups = state.myGroups;
+    final upcomingSessions = state.upcomingSessions;
 
     return Scaffold(
       appBar: AppBar(
@@ -72,12 +61,12 @@ class HomeScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          greeting,
+                          state.greeting,
                           style: AppTextStyles.h2.copyWith(color: Colors.white),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${user.department} • Year ${user.yearOfStudy}',
+                          state.subtitle,
                           style: AppTextStyles.caption.copyWith(
                             color: Colors.white70,
                           ),
@@ -298,7 +287,7 @@ class HomeScreen extends ConsumerWidget {
                   children: [
                     const Text('Could not load upcoming sessions.'),
                     TextButton(
-                      onPressed: () => ref.invalidate(authProvider),
+                      onPressed: controller.retrySessions,
                       child: const Text('Retry'),
                     ),
                   ],

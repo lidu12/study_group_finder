@@ -37,3 +37,41 @@ abstract class StudySession with _$StudySession {
     maxParticipants: seed['maxParticipants'] as int?,
   );
 }
+
+class SessionAttendee {
+  const SessionAttendee({required this.name, required this.isCurrentUser});
+
+  final String name;
+  final bool isCurrentUser;
+}
+
+extension StudySessionDomain on StudySession {
+  bool get isFull {
+    final limit = maxParticipants;
+    return limit != null && memberNames.length >= limit;
+  }
+
+  bool get canToggleRsvp => isJoined || !isFull;
+
+  List<SessionAttendee> attendeesFor(String currentUserName) {
+    return List<SessionAttendee>.generate(memberNames.length, (index) {
+      // The current user occupies the first slot when joined.
+      final isCurrentUser = isJoined && index == 0;
+      return SessionAttendee(
+        name: isCurrentUser ? currentUserName : memberNames[index],
+        isCurrentUser: isCurrentUser,
+      );
+    }, growable: false);
+  }
+
+  StudySession toggledRsvp(String attendeeName) {
+    final names = [...memberNames];
+    if (isJoined) {
+      if (names.isNotEmpty) names.removeAt(0);
+    } else {
+      if (isFull) return this;
+      names.insert(0, attendeeName);
+    }
+    return copyWith(isJoined: !isJoined, memberNames: names);
+  }
+}

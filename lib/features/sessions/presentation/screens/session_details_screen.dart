@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../sessions_provider.dart';
 import '../../../auth/presentation/auth_provider.dart';
-import '../../../profile/presentation/profile_provider.dart';
 import '../../domain/study_session.dart';
 
 import 'package:flutter/material.dart';
@@ -23,9 +22,7 @@ class SessionDetailsScreen extends ConsumerWidget {
   ) async {
     final bool? joined;
     try {
-      joined = await ref
-          .read(sessionsProvider.notifier)
-          .toggleRsvp(session.id, ref.read(profileProvider).name);
+      joined = await ref.read(sessionsProvider.notifier).toggleRsvp(session.id);
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -49,14 +46,14 @@ class SessionDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sessions = ref.watch(sessionsAsyncProvider);
-    if (sessions.isLoading) {
+    final detailsState = ref.watch(sessionDetailsProvider(sessionId));
+    if (detailsState.isLoading) {
       return Scaffold(
         appBar: AppBar(title: const Text('Session Details')),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
-    if (sessions.hasError) {
+    if (detailsState.hasError) {
       return Scaffold(
         appBar: AppBar(title: const Text('Session Details')),
         body: Center(
@@ -73,20 +70,16 @@ class SessionDetailsScreen extends ConsumerWidget {
         ),
       );
     }
-    final session = sessions.valueOrNull
-        ?.where((item) => item.id == sessionId)
-        .firstOrNull;
-    if (session == null) {
+    final details = detailsState.valueOrNull;
+    if (details == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Session Details')),
         body: const Center(child: Text('Session not found')),
       );
     }
-    final isJoined = session.isJoined;
-    final members = session.memberNames;
-    final currentName = ref.watch(profileProvider).name;
-    final limit = session.maxParticipants;
-    final isFull = limit != null && members.length >= limit;
+    final session = details.session;
+    final isJoined = details.isJoined;
+    final attendees = details.attendees;
     return Scaffold(
       appBar: AppBar(title: const Text('Session Details')),
       body: SingleChildScrollView(
@@ -198,7 +191,7 @@ class SessionDetailsScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    '${members.length} Confirmed',
+                    '${attendees.length} Confirmed',
                     style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.bold,
@@ -212,11 +205,12 @@ class SessionDetailsScreen extends ConsumerWidget {
             ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              itemCount: members.length,
+              itemCount: attendees.length,
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (context, index) {
-                final isMe = isJoined && index == 0;
-                final member = isMe ? currentName : members[index];
+                final attendee = attendees[index];
+                final member = attendee.name;
+                final isMe = attendee.isCurrentUser;
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -269,9 +263,9 @@ class SessionDetailsScreen extends ConsumerWidget {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: !isJoined && isFull
-                    ? null
-                    : () => _toggleJoin(context, ref, session),
+                onPressed: details.canToggleRsvp
+                    ? () => _toggleJoin(context, ref, session)
+                    : null,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isJoined
                       ? AppColors.surfaceVariant

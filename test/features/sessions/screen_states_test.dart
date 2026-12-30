@@ -359,6 +359,40 @@ void main() {
       expect(sawLoading, isFalse);
     },
   );
+
+  testWidgets('Session Details disables Join when full and keeps Leave enabled', (
+    tester,
+  ) async {
+    final fullNotJoined = _session.copyWith(
+      isJoined: false,
+      memberNames: const ['Organizer', 'Classmate'],
+      maxParticipants: 2,
+    );
+    await _pumpDetails(tester, [
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([fullNotJoined]),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    final joinButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Join Study Session (RSVP)'),
+    );
+    expect(joinButton.onPressed, isNull);
+
+    final fullAndJoined = fullNotJoined.copyWith(isJoined: true);
+    await _pumpDetails(tester, [
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([fullAndJoined]),
+      ),
+    ]);
+    await tester.pumpAndSettle();
+
+    final leaveButton = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Leave Study Session'),
+    );
+    expect(leaveButton.onPressed, isNotNull);
+  });
 }
 
 Future<void> _pumpHome(WidgetTester tester, List<Override> overrides) async {
