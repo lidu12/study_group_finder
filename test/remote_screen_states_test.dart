@@ -90,6 +90,52 @@ void main() {
     expect(find.text('Could not load study groups.'), findsNothing);
   });
 
+  testWidgets('group search changes between matching and empty results', (
+    tester,
+  ) async {
+    await _openGroups(tester, _GroupRepository(() async => [group]));
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField);
+
+    await tester.enterText(search, 'no such group');
+    await tester.pumpAndSettle();
+    expect(find.text(group.name), findsNothing);
+    expect(find.textContaining('No study groups found'), findsOneWidget);
+
+    await tester.enterText(search, 'PRACTICE');
+    await tester.pumpAndSettle();
+    expect(find.text(group.name), findsOneWidget);
+    expect(find.textContaining('No study groups found'), findsNothing);
+  });
+
+  testWidgets('Profile can retry an authentication stream error', (
+    tester,
+  ) async {
+    var shouldFail = true;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith((ref) {
+            return shouldFail
+                ? Stream<AuthAccount?>.error(StateError('Test auth failure'))
+                : Stream<AuthAccount?>.value(null);
+          }),
+          profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+        ],
+        child: const MaterialApp(home: ProfileCoursesScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final retry = find.text('Could not check sign-in. Retry');
+    expect(retry, findsOneWidget);
+
+    shouldFail = false;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to view your profile.'), findsOneWidget);
+    expect(retry, findsNothing);
+  });
+
   testWidgets('Profile shows loading and then the saved student', (
     tester,
   ) async {

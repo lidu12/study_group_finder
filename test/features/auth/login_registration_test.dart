@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,53 @@ class _RejectedLoginRepository extends Fake implements AuthRepository {
 }
 
 void main() {
+  testWidgets('invalid sign-in inputs never reach the repository', (
+    tester,
+  ) async {
+    final repository = _PendingLoginRepository();
+    await _openLogin(tester, repository);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'invalid-email');
+    await tester.enterText(fields.last, 'short');
+
+    await _submitLogin(tester);
+    await tester.pumpAndSettle();
+
+    expect(repository.calls, 0);
+    expect(find.text('Please enter a valid email address'), findsOneWidget);
+    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
+  });
+
+  testWidgets('sign-in disables the submit action until the request ends', (
+    tester,
+  ) async {
+    final repository = _PendingLoginRepository();
+    await _openLogin(tester, repository);
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.first, 'demo@example.test');
+    await tester.enterText(fields.last, 'fixture-password');
+
+    await _submitLogin(tester);
+    await tester.pumpAndSettle();
+    final pendingButton = find.widgetWithText(ElevatedButton, 'Please wait...');
+    expect(tester.widget<ElevatedButton>(pendingButton).onPressed, isNull);
+    expect(repository.calls, 1);
+
+    repository.response.completeError(
+      const AuthFailure('Test server is busy.'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Test server is busy.'), findsOneWidget);
+    expect(
+      tester
+          .widget<ElevatedButton>(
+            find.widgetWithText(ElevatedButton, 'Sign In'),
+          )
+          .onPressed,
+      isNotNull,
+    );
+  });
+
   testWidgets('failed sign-in shows an error and stays on login', (
     tester,
   ) async {
@@ -42,4 +91,30 @@ void main() {
 
     expect(find.text('The email or password is incorrect.'), findsOneWidget);
   });
+}
+
+Future<void> _openLogin(WidgetTester tester, AuthRepository repository) {
+  return tester.pumpWidget(
+    ProviderScope(
+      overrides: [authRepositoryProvider.overrideWithValue(repository)],
+      child: const MaterialApp(home: LoginRegistrationScreen()),
+    ),
+  );
+}
+
+Future<void> _submitLogin(WidgetTester tester) async {
+  final button = find.widgetWithText(ElevatedButton, 'Sign In');
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+}
+
+class _PendingLoginRepository extends Fake implements AuthRepository {
+  final response = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<void> signIn({required String email, required String password}) {
+    calls++;
+    return response.future;
+  }
 }

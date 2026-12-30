@@ -33,6 +33,47 @@ void main() {
     addTearDown(() => SharedPreferencesAsyncPlatform.instance = platform);
   });
 
+  testWidgets('registration creates the student profile and opens Home', (
+    tester,
+  ) async {
+    const account = AuthAccount(uid: 'new-student', email: 'new@example.test');
+    final auth = _TestAuthRepository(account);
+    final profiles = _TestProfileRepository(null);
+    addTearDown(auth.close);
+    addTearDown(profiles.close);
+    await _openApp(tester, [
+      authRepositoryProvider.overrideWithValue(auth),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      remoteProfileRepositoryProvider.overrideWithValue(profiles),
+    ]);
+
+    appRouter.go('/login');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Register'));
+    final fields = find.byType(TextFormField);
+    const values = [
+      'New Test Student',
+      'DEMO/010',
+      'new@example.test',
+      'fixture-password',
+    ];
+    for (var index = 0; index < values.length; index++) {
+      await tester.ensureVisible(fields.at(index));
+      await tester.enterText(fields.at(index), values[index]);
+    }
+    await _tap(
+      tester,
+      find.widgetWithText(ElevatedButton, 'Create Student Account'),
+    );
+
+    expect(find.text('Upcoming Sessions'), findsOneWidget);
+    expect(auth.registrationEmail, account.email);
+    expect(profiles.saved?.name, 'New Test Student');
+    expect(profiles.saved?.studentId, 'DEMO/010');
+    await _tap(tester, find.text('Profile'));
+    expect(find.text('New Test Student'), findsOneWidget);
+  });
+
   testWidgets('sign-in opens Home and the account can edit its saved courses', (
     tester,
   ) async {
@@ -79,7 +120,53 @@ void main() {
       ),
     );
     expect(find.text('1 Selected'), findsOneWidget);
-    expect(profiles.saved.enrolledCourseIds, {'course_01'});
+    expect(profiles.saved?.enrolledCourseIds, {'course_01'});
+  });
+
+  testWidgets('a student can add and remove a weekly availability slot', (
+    tester,
+  ) async {
+    const account = AuthAccount(
+      uid: 'availability-student',
+      email: 'schedule@example.test',
+    );
+    final auth = _TestAuthRepository(account);
+    addTearDown(auth.close);
+    final profiles = _TestProfileRepository(
+      const StudentProfile(
+        name: 'Availability Student',
+        email: 'schedule@example.test',
+        department: 'Software Engineering',
+        yearOfStudy: 3,
+        enrolledCourseIds: {},
+        availability: [],
+      ),
+    );
+    addTearDown(profiles.close);
+    await auth.signIn(email: account.email, password: 'fixture-password');
+    await _openApp(tester, [
+      authRepositoryProvider.overrideWithValue(auth),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      remoteProfileRepositoryProvider.overrideWithValue(profiles),
+    ]);
+
+    await _tap(tester, find.text('Profile'));
+    expect(
+      find.textContaining('No availability slots added yet'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Add Slot'));
+    await _tap(tester, find.text('Add Time Slot'));
+
+    expect(profiles.saved?.availability.single.dayOfWeek, 'Monday');
+    expect(find.textContaining('Monday:'), findsOneWidget);
+
+    await _tap(tester, find.byTooltip('Remove slot'));
+    expect(profiles.saved?.availability, isEmpty);
+    expect(
+      find.textContaining('No availability slots added yet'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Find Groups filters REST results by the selected course', (
@@ -245,6 +332,17 @@ class _TestAuthRepository extends Fake implements AuthRepository {
   final _changes = StreamController<AuthAccount?>.broadcast();
   AuthAccount? _signedIn;
   String? signInEmail;
+  String? registrationEmail;
+
+  @override
+  Future<void> register({
+    required String email,
+    required String password,
+  }) async {
+    registrationEmail = email;
+    _signedIn = account;
+    _changes.add(account);
+  }
 
   @override
   Stream<AuthAccount?> watchAccount() async* {
@@ -265,7 +363,16 @@ class _TestAuthRepository extends Fake implements AuthRepository {
 class _TestProfileRepository extends Fake implements RemoteProfileRepository {
   _TestProfileRepository(this.saved);
 
-  StudentProfile saved;
+  StudentProfile? saved;
+
+  @override
+  Future<void> createIfMissing(String uid, StudentProfile profile) async {
+    if (saved == null) {
+      saved = profile;
+      _changes.add(profile);
+    }
+  }
+
   final _changes = StreamController<StudentProfile?>.broadcast();
 
   @override
@@ -276,7 +383,9 @@ class _TestProfileRepository extends Fake implements RemoteProfileRepository {
 
   @override
   Future<void> updateProfile(String uid, ProfileChange change) async {
-    saved = change(saved);
+    final profile = saved;
+    if (profile == null) throw StateError('Profile is missing');
+    saved = change(profile);
     _changes.add(saved);
   }
 
