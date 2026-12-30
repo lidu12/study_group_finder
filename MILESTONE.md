@@ -57,6 +57,32 @@ OK
 
 The emulator run reported **3 passed, 0 failed** and exited with code 0.
 
+### Final clean-checkout verification
+
+Fresh clone of `main` at `a6a5c46` using Flutter 3.47.7.
+
+#### `flutter pub get`
+
+```text
+Got dependencies!
+```
+
+#### `flutter analyze --fatal-infos`
+
+```text
+No issues found! (ran in 5.6s)
+```
+
+#### `flutter test --coverage`
+
+```text
+01:05 +124: All tests passed!
+```
+
+The Chrome session persistence integration test also passed. The signed
+production APK from `a6a5c46` verified successfully, installed on a physical
+Android phone, and kept the saved test session after the update.
+
 ## What is still unfinished for the final submission
 
 - Study groups, study sessions, and RSVPs are stored on the device using `SharedPreferences`. They do not sync across devices. The FastAPI group endpoint uses sample records.
