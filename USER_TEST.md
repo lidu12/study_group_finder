@@ -1,14 +1,14 @@
-# User test — Study Group Finder
+\# User test — Study Group Finder
 
 
 
-- Tester: Lidiya Aramde, project coordinator
+\- Tester: Lidiya Aramde, project coordinator
 
-- Date: [enter the date you tested]
+\- Date: \December 29,2026
 
-- Device: [enter your Android phone model]
+\- Device: \Galaxy A21s
 
-- Build: Signed production APK. The persistence fix was retested on commit `5f8eed6`.
+\- Build: Signed production APK. The persistence fix was retested on commit `5f8eed6`.
 
 
 
@@ -16,7 +16,7 @@
 
 |---|---|
 
-| Find a study group | Flutter & Dart Pioneers appeared in Find Groups. |
+| Find a study group | Flutter \& Dart Pioneers appeared in Find Groups. |
 
 | Create a study session | The app attached a location after permission was allowed. With permission denied, typing Campus Library still let me publish a session. |
 
@@ -24,7 +24,7 @@
 
 
 
-## Problems found and follow-up
+\## Problems found and follow-up
 
 
 

@@ -13,6 +13,15 @@ visibility, and availability close controls. We fixed wrapping on narrow
 screens and darkened low-contrast text. Android TalkBack, 200% text scaling,
 and signed-in profile dialogs still need a separate device check.
 
+### Physical Android phone check
+
+we tested the signed production APK built from commit `481e525`.
+
+| Screen | TalkBack check | Largest font size check |
+|---|---|---|
+| Find Groups | Navigated the screen and used the course filter and group list. | The screen remained usable with no cut-off text observed. |
+| Create Session | Navigated the form and reached the publish control. | The form remained usable with no cut-off text observed. |
+
 ## Milestone 2 first pass
 
 - Environment checked: Chrome on Windows.

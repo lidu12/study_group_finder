@@ -25,7 +25,7 @@ the hosted HTTPS endpoint.
   files (`study_group_flows_test.dart` and `session_persistence_test.dart`)
   passed in Chrome on 30 December 2026 and the Firestore rules tests
   (`rules-tests/profiles.test.mjs`) passed with the Firestore emulator on
-  30 December 2026 (3 tests, 3 passed, 0 failed) prior to the final edits. See
+  30 December 2026 (3 tests, 3 passed, 0 failed) on commit `5f3d208`. See
   [MILESTONE.md](MILESTONE.md).
 - [x] Automated layout, control labels, and contrast were checked at 360 px
   and 900 px. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
