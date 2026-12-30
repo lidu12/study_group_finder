@@ -6,6 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../../../core/mock_data/mock_seeds.dart';
 import '../../../auth/domain/auth_repository.dart';
+import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_provider.dart';
 import '../../domain/student_profile.dart';
 import '../profile_provider.dart';
@@ -64,14 +65,10 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
 
     if (!mounted || profile == null) return;
 
-    if (ref.read(authProvider).valueOrNull?.uid != account.uid) {
-      return;
-    }
-
     await _saveChange(
       () => ref
-          .read(remoteProfileRepositoryProvider)
-          .createIfMissing(account.uid, profile),
+          .read(profileProvider.notifier)
+          .completeProfile(account.uid, profile),
     );
   }
 
@@ -82,7 +79,7 @@ class _ProfileCoursesScreenState extends ConsumerState<ProfileCoursesScreen> {
     }
 
     try {
-      await ref.read(authRepositoryProvider).signOut();
+      await ref.read(authControllerProvider).signOut();
 
       if (!mounted) return;
 

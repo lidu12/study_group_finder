@@ -4,10 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
-import '../../../profile/presentation/profile_provider.dart';
-import '../auth_provider.dart';
+import '../auth_controller.dart';
 import '../../domain/auth_repository.dart';
-import '../../../profile/domain/student_profile.dart';
 
 class LoginRegistrationScreen extends ConsumerStatefulWidget {
   const LoginRegistrationScreen({super.key});
@@ -56,19 +54,11 @@ class _LoginRegistrationScreenState
   }
 
   Future<void> _submit() async {
-    if (_submitting || !_formKey.currentState!.validate()) {
-      return;
-    }
+    if (_submitting || !_formKey.currentState!.validate()) return;
 
-    final signingIn = _isLogin;
+    final controller = ref.read(authControllerProvider);
     final email = _emailController.text.trim();
     final password = _passwordController.text;
-    final name = _nameController.text.trim();
-    final studentId = _studentIdController.text.trim();
-    final department = _selectedDepartment;
-    final year = _selectedYear;
-
-    final repository = ref.read(authRepositoryProvider);
 
     setState(() {
       _submitting = true;
@@ -76,43 +66,19 @@ class _LoginRegistrationScreenState
     });
 
     try {
-      if (signingIn) {
-        await repository.signIn(email: email, password: password);
+      if (_isLogin) {
+        await controller.signIn(email: email, password: password);
       } else {
-        await repository.register(email: email, password: password);
-      }
-
-      if (!mounted) return;
-
-      if (!signingIn) {
-        final account = await repository.watchAccount().first;
-
+        final result = await controller.register(
+          email: email,
+          password: password,
+          name: _nameController.text.trim(),
+          studentId: _studentIdController.text.trim(),
+          department: _selectedDepartment,
+          yearOfStudy: _selectedYear,
+        );
         if (!mounted) return;
-
-        if (account == null) {
-          throw const AuthFailure(
-            'Account created. Please sign in to complete your profile.',
-          );
-        }
-
-        try {
-          await ref
-              .read(remoteProfileRepositoryProvider)
-              .createIfMissing(
-                account.uid,
-                StudentProfile(
-                  name: name,
-                  email: account.email,
-                  studentId: studentId,
-                  department: department,
-                  yearOfStudy: year,
-                  enrolledCourseIds: const {},
-                  availability: const [],
-                ),
-              );
-        } catch (_) {
-          if (!mounted) return;
-
+        if (result == RegistrationResult.profileNeedsCompletion) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -120,27 +86,16 @@ class _LoginRegistrationScreenState
               ),
             ),
           );
-
           context.go('/profile');
           return;
         }
-
-        if (!mounted) return;
       }
 
-      context.go('/home');
+      if (mounted) context.go('/home');
     } on AuthFailure catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _authError = error.message;
-      });
+      if (mounted) setState(() => _authError = error.message);
     } finally {
-      if (mounted) {
-        setState(() {
-          _submitting = false;
-        });
-      }
+      if (mounted) setState(() => _submitting = false);
     }
   }
 

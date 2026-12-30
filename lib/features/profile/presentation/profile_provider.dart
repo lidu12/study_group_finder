@@ -47,6 +47,11 @@ final profileProvider =
         local,
         initialProfile: saved.valueOrNull ?? _pendingProfile(account.email),
         updateRemote: (change) => remote.updateProfile(account.uid, change),
+        completeRemote: (expectedUid, profile) async {
+          if (account.uid == expectedUid) {
+            await remote.createIfMissing(expectedUid, profile);
+          }
+        },
       );
     });
 
@@ -66,10 +71,21 @@ class ProfileController extends StateNotifier<StudentProfile> {
     this._repository, {
     StudentProfile? initialProfile,
     this._updateRemote,
+    this._completeRemote,
   }) : super(initialProfile ?? _repository.read());
 
   final ProfileRepository _repository;
   final Future<void> Function(ProfileChange change)? _updateRemote;
+  final Future<void> Function(String expectedUid, StudentProfile profile)?
+  _completeRemote;
+
+  Future<void> completeProfile(
+    String expectedUid,
+    StudentProfile profile,
+  ) async {
+    if (!mounted) return;
+    await _completeRemote?.call(expectedUid, profile);
+  }
 
   Future<void> _change(ProfileChange change) async {
     final updateRemote = _updateRemote;

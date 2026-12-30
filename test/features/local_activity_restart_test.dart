@@ -117,6 +117,41 @@ void main() {
     },
   );
 
+  test('a failed group save preserves membership and can be retried', () async {
+    final storage = _FailingPreferences();
+    SharedPreferencesAsyncPlatform.instance = storage;
+    final app = await openApp();
+    final group = app.read(groupsProvider).first;
+    final controller = app.read(groupsProvider.notifier);
+
+    storage.rejectWrites = true;
+    await expectLater(controller.toggleMembership(group.id), throwsStateError);
+    expect(app.read(groupsProvider).first, group);
+
+    storage.rejectWrites = false;
+    await controller.toggleMembership(group.id);
+    final reopened = await openApp();
+    expect(reopened.read(groupsProvider).first.isMember, !group.isMember);
+  });
+
+  test('a failed session save preserves the list and can be retried', () async {
+    final storage = _FailingPreferences();
+    SharedPreferencesAsyncPlatform.instance = storage;
+    final app = await openApp();
+    final previous = app.read(sessionsProvider);
+    final session = previous.first.copyWith(id: 'retry-session');
+    final controller = app.read(sessionsProvider.notifier);
+
+    storage.rejectWrites = true;
+    await expectLater(controller.add(session), throwsStateError);
+    expect(app.read(sessionsProvider), previous);
+
+    storage.rejectWrites = false;
+    await controller.add(session);
+    final reopened = await openApp();
+    expect(reopened.read(sessionsProvider).first, session);
+  });
+
   test('created sessions and RSVP changes survive reopening', () async {
     final first = await openApp(uid: 'student-a');
     final session = first
@@ -165,4 +200,20 @@ void main() {
       session,
     );
   });
+}
+
+final class _FailingPreferences extends InMemorySharedPreferencesAsync {
+  _FailingPreferences() : super.empty();
+
+  bool rejectWrites = false;
+
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async {
+    if (rejectWrites) throw StateError('Storage write refused');
+    return super.setString(key, value, options);
+  }
 }

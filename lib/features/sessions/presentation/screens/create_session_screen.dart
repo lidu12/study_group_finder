@@ -4,9 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
-import '../../../profile/presentation/profile_provider.dart';
 import '../../data/session_location_service.dart';
-import '../../domain/study_session.dart';
 import '../sessions_provider.dart';
 
 class CreateSessionScreen extends ConsumerStatefulWidget {
@@ -110,35 +108,26 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     if (_publishing || _locating || !_formKey.currentState!.validate()) return;
     setState(() => _publishing = true);
 
-    final formattedDate =
-        '${_selectedDate.year}-'
-        '${_selectedDate.month.toString().padLeft(2, '0')}-'
-        '${_selectedDate.day.toString().padLeft(2, '0')}';
-    final formattedTime = _selectedTime.format(context);
-    final organizerName = ref.read(profileProvider).name;
+    final start = DateTime.utc(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
 
     try {
       await ref
           .read(sessionsProvider.notifier)
-          .add(
-            StudySession(
-              id: 'sess_${DateTime.now().microsecondsSinceEpoch}',
-              courseCode: _selectedCourse,
-              topic: _topicController.text.trim(),
-              date: formattedDate,
-              startTime: formattedTime,
-              endTime: TimeOfDay(
-                hour: (_selectedTime.hour + 2) % 24,
-                minute: _selectedTime.minute,
-              ).format(context),
-              meetingPlace: _locationController.text.trim(),
-              organizerName: organizerName,
-              memberNames: [organizerName],
-              isJoined: true,
-              latitude: _attachedLocation?.latitude,
-              longitude: _attachedLocation?.longitude,
-              maxParticipants: _maxParticipants,
-            ),
+          .publish(
+            courseCode: _selectedCourse,
+            topic: _topicController.text,
+            start: start,
+            meetingPlace: _locationController.text,
+            formatTime: (time) => TimeOfDay.fromDateTime(time).format(context),
+            latitude: _attachedLocation?.latitude,
+            longitude: _attachedLocation?.longitude,
+            maxParticipants: _maxParticipants,
           );
     } catch (_) {
       if (!mounted) return;

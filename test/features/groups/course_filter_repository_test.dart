@@ -30,6 +30,29 @@ void main() {
     expect(await reopenedRepository.loadSelectedCourse(), 'SEng3112');
   });
 
+  test('a failed filter write preserves the saved course', () async {
+    final storage = _FailingFilterPreferences();
+    SharedPreferencesAsyncPlatform.instance = storage;
+    final repository = SharedPreferencesCourseFilterRepository(
+      SharedPreferencesAsync(),
+    );
+    await repository.saveSelectedCourse('SEng3112');
+    storage.rejectWrites = true;
+
+    await expectLater(
+      repository.saveSelectedCourse('CS3101'),
+      throwsStateError,
+    );
+    final reopened = SharedPreferencesCourseFilterRepository(
+      SharedPreferencesAsync(),
+    );
+    expect(await reopened.loadSelectedCourse(), 'SEng3112');
+
+    storage.rejectWrites = false;
+    await reopened.saveSelectedCourse('CS3101');
+    expect(await repository.loadSelectedCourse(), 'CS3101');
+  });
+
   test('the provider starts with All when no course is saved', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -55,4 +78,20 @@ void main() {
       'SEng3112',
     );
   });
+}
+
+final class _FailingFilterPreferences extends InMemorySharedPreferencesAsync {
+  _FailingFilterPreferences() : super.empty();
+
+  bool rejectWrites = false;
+
+  @override
+  Future<bool> setString(
+    String key,
+    String value,
+    SharedPreferencesOptions options,
+  ) async {
+    if (rejectWrites) throw StateError('Test storage write failed');
+    return super.setString(key, value, options);
+  }
 }

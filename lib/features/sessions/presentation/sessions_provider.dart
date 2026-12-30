@@ -25,18 +25,23 @@ final sessionsProvider =
       final account = ref.watch(profileAccountProvider);
       return SessionsController(
         ref.watch(sessionsRepositoryProvider),
+        () => ref.read(profileProvider).name,
         canSave: !account.isLoading && !account.hasError,
       );
     });
 
 // Drafted with OpenAI Codex. Team review pending.
 class SessionsController extends StateNotifier<List<StudySession>> {
-  SessionsController(this._repository, {required this._canSave})
-    : super(_repository.read());
+  SessionsController(
+    this._repository,
+    this._organizerName, {
+    required this._canSave,
+  }) : super(_repository.read());
 
   final SessionsRepository _repository;
 
   final bool _canSave;
+  final String Function() _organizerName;
   final _writes = LocalWriteQueue();
 
   Future<void> _save(List<StudySession> value) async {
@@ -51,6 +56,40 @@ class SessionsController extends StateNotifier<List<StudySession>> {
 
   Future<void> add(StudySession session) =>
       _writes.run(() => _save([session, ..._repository.read()]));
+
+  Future<void> publish({
+    required String courseCode,
+    required String topic,
+    required DateTime start,
+    required String meetingPlace,
+    required String Function(DateTime time) formatTime,
+    required int maxParticipants,
+    double? latitude,
+    double? longitude,
+  }) {
+    final organizerName = _organizerName();
+    final date =
+        '${start.year}-'
+        '${start.month.toString().padLeft(2, '0')}-'
+        '${start.day.toString().padLeft(2, '0')}';
+    return add(
+      StudySession(
+        id: 'sess_${DateTime.now().microsecondsSinceEpoch}',
+        courseCode: courseCode,
+        topic: topic.trim(),
+        date: date,
+        startTime: formatTime(start),
+        endTime: formatTime(start.add(const Duration(hours: 2))),
+        meetingPlace: meetingPlace.trim(),
+        organizerName: organizerName,
+        memberNames: [organizerName],
+        isJoined: true,
+        latitude: latitude,
+        longitude: longitude,
+        maxParticipants: maxParticipants,
+      ),
+    );
+  }
 
   Future<bool?> toggleRsvp(String id, String attendeeName) {
     return _writes.run(() async {

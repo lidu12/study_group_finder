@@ -1,7 +1,37 @@
-﻿# Study Group Finder
+# Study Group Finder
 
 Study Group Finder helps Addis Ababa University students discover study
 groups, organize study sessions, and manage their courses and availability.
+
+## Final app features
+
+- Sign in with Firebase Authentication and save courses and availability in Cloud Firestore.
+- Find study groups through FastAPI and remember the selected course filter.
+- Create study sessions, save them on the device, and join or leave sessions.
+- Attach the phone's location on Android or type a meeting place.
+- Generate a study plan with Gemini after the user gives consent.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Flutter screens and go_router"] --> B["Riverpod providers"]
+    B --> C["Repository interfaces"]
+    C --> D["SharedPreferences: local study activity"]
+    C --> E["Firebase Auth and Cloud Firestore"]
+    C --> F["FastAPI: groups and study planner"]
+    F --> G["Gemini"]
+    B --> H["Android location service"]
+```
+
+## Production Android app
+
+Download the signed production APK from the GitHub Release for the `final`
+tag and install it on an Android phone. The production app uses the team's
+Firebase project and the [hosted FastAPI server](https://study-group-finder-api-98ge.onrender.com/groups).
+
+The Gemini API key stays on the server. A local `backend/.env` is only needed
+if you want to run the Gemini backend on your own computer.
 
 ## Milestone 2 features
 
@@ -93,6 +123,25 @@ To run the FastAPI tests after setting up the backend environment:
 See [MILESTONE.md](MILESTONE.md) for the verification results and each
 team member's contributions.
 
+### Chrome integration tests
+
+Install a ChromeDriver version compatible with your Chrome browser and add
+it to your PATH. In one terminal, run:
+
+```powershell
+chromedriver --port=4444
+```
+
+From the repository root in another terminal, run both test files:
+
+```powershell
+flutter drive --driver=test_driver/integration_test.dart --target=integration_test/session_persistence_test.dart -d web-server --browser-name=chrome --headless
+flutter drive --driver=test_driver/integration_test.dart --target=integration_test/study_group_flows_test.dart -d web-server --browser-name=chrome --headless
+```
+
+These tests use fake data sources and exercise the app screens and providers
+without requiring live Firebase or Gemini credentials.
+
 ## Development Firebase
 
 The development app can use local Firebase emulators. From the repository
@@ -119,3 +168,9 @@ firebase emulators:exec --only firestore --project demo-study-group-finder "node
 ```
 
 The tests load the repository's current `firestore.rules` file.
+
+## Screenshots
+
+![Find Groups showing the study group list](images/find-groups.jpg)
+
+![AI Planner showing a generated study agenda](images/ai-planner.jpg)

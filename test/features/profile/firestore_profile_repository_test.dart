@@ -39,6 +39,54 @@ void main() {
     expect(await repository.watchProfile(firstUid).first, isNull);
   });
 
+  test('an edit fails until the student has a profile', () async {
+    await expectLater(
+      repository.updateProfile(firstUid, (_) => profile),
+      throwsStateError,
+    );
+    expect(await repository.watchProfile(firstUid).first, isNull);
+
+    await repository.createIfMissing(firstUid, profile);
+    await repository.updateProfile(
+      firstUid,
+      (saved) => saved.copyWith(yearOfStudy: 4),
+    );
+    final saved = await repository
+        .watchProfile(firstUid)
+        .firstWhere((profile) => profile?.yearOfStudy == 4);
+    expect(saved, profile.copyWith(yearOfStudy: 4));
+  });
+
+  test('profile completion ignores a form opened by another account', () async {
+    final container = ProviderContainer(
+      overrides: [
+        profileAccountProvider.overrideWithValue(
+          const AsyncData<AuthAccount?>(
+            AuthAccount(uid: secondUid, email: 'student-b@example.test'),
+          ),
+        ),
+        remoteProfileRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(profileProvider, (_, _) {});
+    await container.read(savedProfileProvider(secondUid).future);
+
+    final profiles = firestore.collection('profiles');
+    await container
+        .read(profileProvider.notifier)
+        .completeProfile(firstUid, profile);
+    expect((await profiles.doc(firstUid).get()).exists, isFalse);
+    expect((await profiles.doc(secondUid).get()).exists, isFalse);
+
+    final secondProfile = profile.copyWith(email: 'student-b@example.test');
+    await container
+        .read(profileProvider.notifier)
+        .completeProfile(secondUid, secondProfile);
+    final saved = await profiles.doc(secondUid).get();
+    expect(saved.data()?['email'], secondProfile.email);
+  });
+
   test('a new repository reads the saved profile and availability', () async {
     await repository.createIfMissing(firstUid, profile);
 
