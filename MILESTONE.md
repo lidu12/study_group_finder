@@ -61,7 +61,7 @@ The emulator run reported **3 passed, 0 failed** and exited with code 0.
 
 - Study groups, study sessions, and RSVPs are stored on the device using `SharedPreferences`. They do not sync across devices. The FastAPI group endpoint uses sample records.
 - The release commit still needs a passing GitHub Actions run for the `final` tag. The signed production APK built from that commit still needs a phone check and upload to the GitHub Release.
-- Android TalkBack and 200% text scaling still need a device check. Team members still need to confirm the newest AI-use entry, and `USER_TEST.md` still needs the actual test date and device model.
+- Android TalkBack and 200% text scaling still need a device check. Team members still need to confirm the newest AI-use entry.
 ## Rubric self-score
 
 Self-assessment against the [final project rubric](https://github.com/betsegawlemma/mobile-application-development-course/blob/main/project/rubric.md) (`level ÷ 4 × area points`; total **90/100**):
@@ -75,7 +75,7 @@ Self-assessment against the [final project rubric](https://github.com/betsegawle
 | Device feature | 5 | 4 | 5 | `AndroidSessionLocationService` sits behind `SessionLocationService`, handles every platform, service, permission, and timeout outcome with a distinct manual-fallback message, and is tested with a fake `GeolocatorPlatform` in `session_location_service_test.dart`. |
 | AI feature | 5 | 4 | 5 | The AI Study Planner matches `AI_FEATURE.md` with explicit consent and disclosure before calling FastAPI/Gemini through `PlannerRepository`, displays read-only output, handles timeouts/refusals/malformed JSON, and is tested with `MockClient` fakes. |
 | UX and accessibility | 10 | 4 | 10 | The app uses a consistent `AppTheme.lightTheme`, every icon-only button has a tooltip label, and all seven main routes passed the 14 layout, tap-target label, and text-contrast checks at 360 px and 900 px in `test/accessibility_test.dart`. |
-| Documentation | 5 | 3 | 3.75 | `README.md` (with screenshots, TA setup steps, and architecture diagram), `DECISIONS.md` (three reasoned decisions), and updated `AI_USAGE.md` entries are complete, while final member review and personal sign-off on the latest uncommitted changes remain pending. |
+| Documentation | 5 | 3 | 3.75 | `README.md` (with screenshots, TA setup steps, and architecture diagram), `DECISIONS.md` (three reasoned decisions), and updated `AI_USAGE.md` entries are complete, while final member review and personal sign-off on the latest final-project changes remain pending. |
 | Process | 5 | 2 | 2.5 | All four members authored and reviewed PRs for Milestone 2 on tag `m2`, whereas final-milestone PRs #18–#20 have no recorded reviews, Tsion has no merged final PR listed, and no `final` tag exists yet. |
 | Release | 5 | 2 | 2.5 | Development and production flavours, version `1.0.0+1`, custom app icons and Android splash screen, and `PRIVACY.md` are configured, but only debug/unsigned CI builds and an earlier pre-edit APK exist with no signed production build attached to a `final` tag yet. |
 | **Total** | **100** | — | **90** | — |
