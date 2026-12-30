@@ -181,3 +181,92 @@ extension StudySessionDomain on StudySession {
     return copyWith(isJoined: !isJoined, memberNames: names);
   }
 }
+
+class SessionCourseOption {
+  const SessionCourseOption({required this.courseCode, required this.label});
+
+  final String courseCode;
+  final String label;
+}
+
+abstract final class SessionFormDefaults {
+  static const String defaultCourseCode = 'SEng3112';
+  static const String defaultMeetingPlace =
+      'AAU 4 Kilo Campus Library, Study Hall';
+  static const String deviceLocationLabel = 'Device location';
+  static const int defaultStartHour = 14;
+  static const int defaultStartMinute = 0;
+  static const int defaultLeadDays = 2;
+  static const int maxScheduleDays = 60;
+  static const int defaultParticipants = 5;
+  static const int minParticipants = 2;
+  static const int maxParticipants = 15;
+
+  static const List<SessionCourseOption> courseOptions = [
+    SessionCourseOption(
+      courseCode: 'SEng3112',
+      label: 'SEng3112 - Mobile Applications',
+    ),
+    SessionCourseOption(
+      courseCode: 'SEng3121',
+      label: 'SEng3121 - Software Architecture',
+    ),
+    SessionCourseOption(
+      courseCode: 'CS3101',
+      label: 'CS3101 - Operating Systems',
+    ),
+    SessionCourseOption(
+      courseCode: 'SEng4131',
+      label: 'SEng4131 - Artificial Intelligence',
+    ),
+  ];
+
+  static DateTime initialDate(DateTime now) {
+    final target = now.add(const Duration(days: defaultLeadDays));
+    return DateTime(target.year, target.month, target.day);
+  }
+
+  static ({DateTime firstDate, DateTime lastDate, DateTime initialDate})
+  datePickerBounds({required DateTime now, required DateTime selectedDate}) {
+    final today = DateTime(now.year, now.month, now.day);
+    return (
+      firstDate: today,
+      lastDate: today.add(const Duration(days: maxScheduleDays)),
+      initialDate: selectedDate.isBefore(today) ? today : selectedDate,
+    );
+  }
+
+  static int incrementParticipants(int current) {
+    if (current >= maxParticipants) return current;
+    return current + 1;
+  }
+
+  static int decrementParticipants(int current) {
+    if (current <= minParticipants) return current;
+    return current - 1;
+  }
+
+  static String? validateTopic(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter a study topic or agenda';
+    }
+    return null;
+  }
+
+  static String? validateMeetingPlace(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please specify a campus meeting location';
+    }
+    return null;
+  }
+
+  static String? resolveMeetingPlaceAfterAttach(String currentText) {
+    if (currentText.trim().isEmpty) {
+      return deviceLocationLabel;
+    }
+    return null;
+  }
+
+  static bool shouldClearMeetingPlaceOnRemove(String currentText) =>
+      currentText == deviceLocationLabel;
+}

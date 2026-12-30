@@ -16,17 +16,22 @@ the hosted HTTPS endpoint.
 - [x] An earlier signed production APK opened on a physical Android phone.
 - [x] The phone checks covered sign-in, group discovery, location attachment,
   manual meeting-place entry, agenda generation, and session persistence.
-- [x] The current working tree passed `flutter analyze --fatal-infos` and all 115
-  unit and widget tests (`flutter test --coverage`, 81.3% line coverage), both
-  integration test files (`study_group_flows_test.dart` and
-  `session_persistence_test.dart`) passed in Chrome on 30 December 2026, and
-  the Firestore rules tests (`rules-tests/profiles.test.mjs`) passed with the
-  Firestore emulator on 30 December 2026 (3 tests, 3 passed, 0 failed). See
+- [x] Custom launcher icons, Android splash screen branding, and Web manifest
+  metadata/icons replaced the Flutter defaults (`Study Group Finder`).
+- [x] The current working tree passed `flutter analyze --fatal-infos`, all 124
+  Flutter unit and widget tests (`flutter test --coverage`, 83.6% line coverage,
+  1,611 of 1,926 lines), and all 4 FastAPI backend unit tests
+  (`python -m unittest discover -s backend\tests -v`); both integration test
+  files (`study_group_flows_test.dart` and `session_persistence_test.dart`)
+  passed in Chrome on 30 December 2026 and the Firestore rules tests
+  (`rules-tests/profiles.test.mjs`) passed with the Firestore emulator on
+  30 December 2026 (3 tests, 3 passed, 0 failed) prior to the final edits. See
   [MILESTONE.md](MILESTONE.md).
 - [x] Automated layout, control labels, and contrast were checked at 360 px
   and 900 px. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
-- [ ] Rerun `flutter analyze --fatal-infos`, `flutter test --coverage`, and
-  backend tests from a clean checkout of the final submission.
+- [ ] Rerun `flutter analyze --fatal-infos`, `flutter test --coverage`, Chrome
+  integration tests, Firestore rules tests, and backend tests from a clean
+  checkout of the final tagged commit.
 - [ ] Verify the updated signed production build on a physical Android phone.
 - [ ] Record final TalkBack and 200% text checks on Android.
 

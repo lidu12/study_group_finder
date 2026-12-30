@@ -14,7 +14,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(homeStateProvider);
     final controller = ref.read(homeControllerProvider);
-    final myGroups = state.myGroups;
+    final myGroupsState = state.myGroups;
+    final myGroups = myGroupsState.valueOrNull ?? const [];
     final upcomingSessions = state.upcomingSessions;
 
     return Scaffold(
@@ -93,7 +94,29 @@ class HomeScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            if (myGroups.isEmpty)
+            if (myGroupsState.isLoading)
+              const SizedBox(
+                height: 140,
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (myGroupsState.hasError)
+              SizedBox(
+                height: 140,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Could not load your study groups.'),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: controller.retryGroups,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (myGroups.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 24),
                 child: Center(child: Text('No study groups joined yet.')),

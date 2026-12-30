@@ -37,6 +37,20 @@ final myStudyGroupsProvider = Provider<List<StudyGroup>>((ref) {
       .toList(growable: false);
 });
 
+final myStudyGroupsAsyncProvider = Provider<AsyncValue<List<StudyGroup>>>((ref) {
+  final account = ref.watch(profileAccountProvider);
+  if (account.isLoading) {
+    return const AsyncValue.loading();
+  }
+  if (account.hasError) {
+    return AsyncValue.error(
+      account.error!,
+      account.stackTrace ?? StackTrace.current,
+    );
+  }
+  return AsyncValue.data(ref.watch(myStudyGroupsProvider));
+});
+
 // Drafted with OpenAI Codex. Team review pending.
 class GroupsController extends StateNotifier<List<StudyGroup>> {
   GroupsController(

@@ -43,3 +43,24 @@ abstract class StudyPlan with _$StudyPlan {
     required DateTime createdAt,
   }) = _StudyPlan;
 }
+
+abstract final class StudyPlanRules {
+  static const List<String> goals = [
+    'Exam Preparation',
+    'Concept Mastery',
+    'Lab Assignment',
+    'Group Review',
+  ];
+
+  static const String defaultGoal = 'Exam Preparation';
+  static const double defaultHours = 3.0;
+  static const int maxTopicLength = 120;
+
+  static String? normalizeValidTopic(String rawTopic) {
+    final trimmed = rawTopic.trim();
+    if (trimmed.isEmpty || trimmed.length > maxTopicLength) {
+      return null;
+    }
+    return trimmed;
+  }
+}

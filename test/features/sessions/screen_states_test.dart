@@ -30,6 +30,17 @@ const _session = StudySession(
   isJoined: true,
 );
 
+const _memberGroup = StudyGroup(
+  id: 'member-group',
+  name: 'Joined Study Group',
+  courseCode: 'CS101',
+  courseName: 'Intro to CS',
+  description: 'A group the student has joined.',
+  creatorName: 'Test Student',
+  memberCount: 4,
+  isMember: true,
+);
+
 const _otherGroup = StudyGroup(
   id: 'other-group',
   name: 'Other Study Group',
@@ -96,7 +107,7 @@ void main() {
     },
   );
 
-  testWidgets('Home shows loading while upcoming sessions load', (
+  testWidgets('Home shows loading while study groups and sessions load', (
     tester,
   ) async {
     final accounts = StreamController<AuthAccount?>();
@@ -104,19 +115,25 @@ void main() {
     await _pumpHome(tester, [
       authProvider.overrideWith((ref) => accounts.stream),
       profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      groupsRepositoryProvider.overrideWithValue(
+        _GroupsRepository(const [_memberGroup]),
+      ),
       sessionsRepositoryProvider.overrideWithValue(
         _SessionsRepository([_session]),
       ),
     ]);
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
 
     accounts.add(null);
     await tester.pumpAndSettle();
+    expect(find.text(_memberGroup.name), findsOneWidget);
     expect(find.text('${_session.topic} (Joined)'), findsOneWidget);
   });
 
-  testWidgets('Home can retry a failed upcoming session load', (tester) async {
+  testWidgets('Home can retry failed study group and session loads', (
+    tester,
+  ) async {
     var shouldFail = true;
     StreamController<AuthAccount?>? retryStream;
     addTearDown(() => unawaited(retryStream?.close()));
@@ -132,22 +149,28 @@ void main() {
         return retryStream!.stream;
       }),
       profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      groupsRepositoryProvider.overrideWithValue(
+        _GroupsRepository(const [_memberGroup]),
+      ),
       sessionsRepositoryProvider.overrideWithValue(
         _SessionsRepository([_session]),
       ),
     ]);
     await tester.pumpAndSettle();
 
+    expect(find.text('Could not load your study groups.'), findsOneWidget);
     expect(find.text('Could not load upcoming sessions.'), findsOneWidget);
     shouldFail = false;
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.text('Retry').first);
     await tester.pump();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
 
     retryStream!.add(null);
     await tester.pumpAndSettle();
 
+    expect(find.text(_memberGroup.name), findsOneWidget);
     expect(find.text('${_session.topic} (Joined)'), findsOneWidget);
+    expect(find.text('Could not load your study groups.'), findsNothing);
     expect(find.text('Could not load upcoming sessions.'), findsNothing);
   });
 

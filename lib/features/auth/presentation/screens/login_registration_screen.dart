@@ -30,19 +30,8 @@ class _LoginRegistrationScreenState
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  String _selectedDepartment = 'Software Engineering';
-  int _selectedYear = 3;
-
-  final List<String> _departments = [
-    'Software Engineering',
-    'Computer Science',
-    'Electrical & Computer Engineering',
-    'Biomedical Engineering',
-    'Mechanical Engineering',
-    'Civil Engineering',
-  ];
-
-  final List<int> _years = [1, 2, 3, 4, 5];
+  String _selectedDepartment = AuthFormRules.defaultDepartment;
+  int _selectedYear = AuthFormRules.defaultStudyYear;
 
   @override
   void dispose() {
@@ -169,12 +158,7 @@ class _LoginRegistrationScreenState
                         prefixIcon: Icon(Icons.person_outline),
                         hintText: 'e.g. Tesnim Hussien',
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your full name';
-                        }
-                        return null;
-                      },
+                      validator: AuthFormRules.validateFullName,
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -184,12 +168,7 @@ class _LoginRegistrationScreenState
                         prefixIcon: Icon(Icons.badge_outlined),
                         hintText: 'e.g. UGR/2799/16',
                       ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your AAU student ID';
-                        }
-                        return null;
-                      },
+                      validator: AuthFormRules.validateStudentId,
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
@@ -198,7 +177,7 @@ class _LoginRegistrationScreenState
                         labelText: 'Department',
                         prefixIcon: Icon(Icons.account_balance_outlined),
                       ),
-                      items: _departments.map((dept) {
+                      items: AuthFormRules.departments.map((dept) {
                         return DropdownMenuItem(
                           value: dept,
                           child: Text(dept, overflow: TextOverflow.ellipsis),
@@ -219,7 +198,7 @@ class _LoginRegistrationScreenState
                         labelText: 'Year of Study',
                         prefixIcon: Icon(Icons.calendar_today_outlined),
                       ),
-                      items: _years.map((year) {
+                      items: AuthFormRules.studyYears.map((year) {
                         return DropdownMenuItem(
                           value: year,
                           child: Text('Year $year'),
@@ -245,15 +224,7 @@ class _LoginRegistrationScreenState
                       hintText: 'student@aau.edu.et',
                     ),
                     keyboardType: TextInputType.emailAddress,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter your email address';
-                      }
-                      if (!value.contains('@') || !value.contains('.')) {
-                        return 'Please enter a valid email address';
-                      }
-                      return null;
-                    },
+                    validator: AuthFormRules.validateEmail,
                   ),
                   const SizedBox(height: 16),
 
@@ -280,15 +251,7 @@ class _LoginRegistrationScreenState
                         },
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Please enter your password';
-                      }
-                      if (value.length < 6) {
-                        return 'Password must be at least 6 characters';
-                      }
-                      return null;
-                    },
+                    validator: AuthFormRules.validatePassword,
                   ),
                   const SizedBox(height: 24),
 

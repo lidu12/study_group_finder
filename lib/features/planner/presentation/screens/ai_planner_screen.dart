@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../data/rest_planner_repository.dart';
+import '../../domain/models/study_plan.dart';
 import '../controllers/planner_controller.dart';
 
 class AiPlannerScreen extends ConsumerStatefulWidget {
@@ -18,15 +19,8 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
     text: 'Mobile App Architecture & State',
   );
 
-  double _hours = 3.0;
-  String _selectedGoal = 'Exam Preparation';
-
-  static const _goals = [
-    'Exam Preparation',
-    'Concept Mastery',
-    'Lab Assignment',
-    'Group Review',
-  ];
+  double _hours = StudyPlanRules.defaultHours;
+  String _selectedGoal = StudyPlanRules.defaultGoal;
 
   @override
   void dispose() {
@@ -35,9 +29,11 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
   }
 
   Future<void> _generate() async {
-    final topic = _topicController.text.trim();
+    final topic = ref
+        .read(plannerControllerProvider.notifier)
+        .normalizeTopic(_topicController.text);
 
-    if (topic.isEmpty || topic.length > 120) {
+    if (topic == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Enter a study topic between 1 and 120 characters.'),
@@ -189,7 +185,7 @@ class _AiPlannerScreenState extends ConsumerState<AiPlannerScreen> {
             Wrap(
               spacing: 8,
               children: [
-                for (final goal in _goals)
+                for (final goal in StudyPlanRules.goals)
                   ChoiceChip(
                     label: Text(goal),
                     selected: _selectedGoal == goal,

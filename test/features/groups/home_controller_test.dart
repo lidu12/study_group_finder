@@ -76,6 +76,40 @@ void main() {
     );
   });
 
+  test('myStudyGroupsAsyncProvider mirrors profileAccountProvider state', () {
+    final loadingContainer = ProviderContainer(
+      overrides: [
+        profileAccountProvider.overrideWithValue(
+          const AsyncLoading<AuthAccount?>(),
+        ),
+        groupsRepositoryProvider.overrideWithValue(
+          _FakeGroupsRepository(const [_memberGroup, _otherGroup]),
+        ),
+      ],
+    );
+    addTearDown(loadingContainer.dispose);
+    expect(
+      loadingContainer.read(myStudyGroupsAsyncProvider),
+      isA<AsyncLoading<List<StudyGroup>>>(),
+    );
+
+    final error = StateError('Auth failed');
+    final errorContainer = ProviderContainer(
+      overrides: [
+        profileAccountProvider.overrideWithValue(
+          AsyncError<AuthAccount?>(error, StackTrace.empty),
+        ),
+        groupsRepositoryProvider.overrideWithValue(
+          _FakeGroupsRepository(const [_memberGroup, _otherGroup]),
+        ),
+      ],
+    );
+    addTearDown(errorContainer.dispose);
+    final errorState = errorContainer.read(myStudyGroupsAsyncProvider);
+    expect(errorState.hasError, isTrue);
+    expect(errorState.error, same(error));
+  });
+
   test(
     'homeStateProvider and HomeController retry auth failures cleanly',
     () async {
@@ -99,16 +133,21 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       final failedState = container.read(homeStateProvider);
       expect(failedState.greeting, 'Welcome, Guest!');
-      expect(failedState.myGroups, [_memberGroup]);
+      expect(failedState.myGroups.hasError, isTrue);
       expect(failedState.upcomingSessions.hasError, isTrue);
 
       shouldFail = false;
-      container.read(homeControllerProvider).retrySessions();
+      container.read(homeControllerProvider).retryGroups();
       await container.read(authProvider.future);
 
       final recoveredState = container.read(homeStateProvider);
+      expect(recoveredState.myGroups.value, [_memberGroup]);
       expect(recoveredState.upcomingSessions.hasValue, isTrue);
       expect(recoveredState.upcomingSessions.hasError, isFalse);
+
+      container.read(homeControllerProvider).retrySessions();
+      await container.read(authProvider.future);
+      expect(container.read(homeStateProvider).myGroups.value, [_memberGroup]);
     },
   );
 }

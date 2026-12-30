@@ -1,11 +1,11 @@
 {
-    "name": "study_group_finder",
-    "short_name": "study_group_finder",
+    "name": "Study Group Finder",
+    "short_name": "Study Finder",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1E3A8A",
+    "theme_color": "#1E3A8A",
+    "description": "Collaborative AAU campus study group and AI study planner.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

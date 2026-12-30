@@ -6,7 +6,7 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../data/session_location_service.dart';
 import '../../domain/study_session.dart';
-import '../sessions_provider.dart';
+import '../create_session_controller.dart';
 
 class CreateSessionScreen extends ConsumerStatefulWidget {
   const CreateSessionScreen({super.key});
@@ -17,30 +17,11 @@ class CreateSessionScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
-  static const _deviceLocationLabel = 'Device location';
-
   final _formKey = GlobalKey<FormState>();
   final _topicController = TextEditingController();
   final _locationController = TextEditingController(
-    text: 'AAU 4 Kilo Campus Library, Study Hall',
+    text: SessionFormDefaults.defaultMeetingPlace,
   );
-
-  String _selectedCourse = 'SEng3112';
-  late DateTime _selectedDate;
-  TimeOfDay _selectedTime = const TimeOfDay(hour: 14, minute: 0);
-  int _maxParticipants = 5;
-  SessionCoordinates? _attachedLocation;
-  bool _locating = false;
-  bool _publishing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final initial = ref.read(sessionClockProvider)().add(
-      const Duration(days: 2),
-    );
-    _selectedDate = DateTime(initial.year, initial.month, initial.day);
-  }
 
   @override
   void dispose() {
@@ -50,21 +31,16 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   }
 
   Future<void> _attachDeviceLocation() async {
-    if (_locating || _publishing) return;
-    setState(() => _locating = true);
+    final controller = ref.read(createSessionControllerProvider.notifier);
 
     try {
-      final location = await ref
-          .read(sessionLocationServiceProvider)
-          .currentLocation();
-
+      final updatedPlace = await controller.attachDeviceLocation(
+        currentMeetingPlace: _locationController.text,
+      );
       if (!mounted) return;
-      setState(() {
-        _attachedLocation = location;
-        if (_locationController.text.trim().isEmpty) {
-          _locationController.text = _deviceLocationLabel;
-        }
-      });
+      if (updatedPlace != null) {
+        _locationController.text = updatedPlace;
+      }
     } on SessionLocationFailure catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -78,69 +54,59 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
           ),
         ),
       );
-    } finally {
-      if (mounted) setState(() => _locating = false);
     }
   }
 
   void _removeLocation() {
-    setState(() {
-      _attachedLocation = null;
-      if (_locationController.text == _deviceLocationLabel) {
-        _locationController.clear();
-      }
-    });
+    final shouldClear = ref
+        .read(createSessionControllerProvider.notifier)
+        .removeLocation(currentMeetingPlace: _locationController.text);
+    if (shouldClear) {
+      _locationController.clear();
+    }
   }
 
   Future<void> _pickDate() async {
-    final now = ref.read(sessionClockProvider)();
-    final today = DateTime(now.year, now.month, now.day);
-    final initialDate = _selectedDate.isBefore(today) ? today : _selectedDate;
+    final controller = ref.read(createSessionControllerProvider.notifier);
+    final bounds = controller.datePickerBounds();
     final picked = await showDatePicker(
       context: context,
-      initialDate: initialDate,
-      firstDate: today,
-      lastDate: today.add(const Duration(days: 60)),
+      initialDate: bounds.initialDate,
+      firstDate: bounds.firstDate,
+      lastDate: bounds.lastDate,
     );
     if (picked != null && mounted) {
-      setState(() => _selectedDate = picked);
+      controller.setDate(picked);
     }
   }
 
   Future<void> _pickTime() async {
+    final state = ref.read(createSessionControllerProvider);
     final picked = await showTimePicker(
       context: context,
-      initialTime: _selectedTime,
+      initialTime: TimeOfDay(
+        hour: state.selectedHour,
+        minute: state.selectedMinute,
+      ),
     );
     if (picked != null && mounted) {
-      setState(() => _selectedTime = picked);
+      ref
+          .read(createSessionControllerProvider.notifier)
+          .setTime(hour: picked.hour, minute: picked.minute);
     }
   }
 
   Future<void> _publishSession() async {
-    if (_publishing || _locating || !_formKey.currentState!.validate()) return;
-    setState(() => _publishing = true);
-
-    final start = DateTime(
-      _selectedDate.year,
-      _selectedDate.month,
-      _selectedDate.day,
-      _selectedTime.hour,
-      _selectedTime.minute,
-    );
+    final state = ref.read(createSessionControllerProvider);
+    if (state.busy || !_formKey.currentState!.validate()) return;
 
     try {
       await ref
-          .read(sessionsProvider.notifier)
+          .read(createSessionControllerProvider.notifier)
           .publish(
-            courseCode: _selectedCourse,
             topic: _topicController.text,
-            start: start,
             meetingPlace: _locationController.text,
             formatTime: (time) => TimeOfDay.fromDateTime(time).format(context),
-            latitude: _attachedLocation?.latitude,
-            longitude: _attachedLocation?.longitude,
-            maxParticipants: _maxParticipants,
           );
     } on PastSessionStartException catch (error) {
       if (!mounted) return;
@@ -153,8 +119,6 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
         const SnackBar(content: Text('Could not save the study session.')),
       );
       return;
-    } finally {
-      if (mounted) setState(() => _publishing = false);
     }
 
     if (!mounted) return;
@@ -169,7 +133,12 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final busy = _locating || _publishing;
+    final state = ref.watch(createSessionControllerProvider);
+    final controller = ref.read(createSessionControllerProvider.notifier);
+    final selectedTime = TimeOfDay(
+      hour: state.selectedHour,
+      minute: state.selectedMinute,
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Create Study Session')),
@@ -183,31 +152,21 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
               const Text('Target Course', style: AppTextStyles.h3),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                initialValue: _selectedCourse,
+                initialValue: state.selectedCourse,
                 isExpanded: true,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.school_outlined),
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'SEng3112',
-                    child: Text('SEng3112 - Mobile Applications'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'SEng3121',
-                    child: Text('SEng3121 - Software Architecture'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'CS3101',
-                    child: Text('CS3101 - Operating Systems'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'SEng4131',
-                    child: Text('SEng4131 - Artificial Intelligence'),
-                  ),
-                ],
+                items: SessionFormDefaults.courseOptions
+                    .map(
+                      (option) => DropdownMenuItem(
+                        value: option.courseCode,
+                        child: Text(option.label),
+                      ),
+                    )
+                    .toList(growable: false),
                 onChanged: (value) {
-                  if (value != null) setState(() => _selectedCourse = value);
+                  if (value != null) controller.setCourse(value);
                 },
               ),
               const SizedBox(height: 20),
@@ -219,12 +178,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                   hintText: 'e.g. Chapter 4 Pipeline & Memory Management',
                   prefixIcon: Icon(Icons.menu_book),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter a study topic or agenda';
-                  }
-                  return null;
-                },
+                validator: SessionFormDefaults.validateTopic,
               ),
               const SizedBox(height: 20),
               Row(
@@ -239,7 +193,9 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                         OutlinedButton.icon(
                           icon: const Icon(Icons.calendar_today, size: 18),
                           label: Text(
-                            '${_selectedDate.year}-${_selectedDate.month}-${_selectedDate.day}',
+                            '${state.selectedDate.year}-'
+                            '${state.selectedDate.month}-'
+                            '${state.selectedDate.day}',
                           ),
                           onPressed: _pickDate,
                         ),
@@ -255,7 +211,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           icon: const Icon(Icons.access_time, size: 18),
-                          label: Text(_selectedTime.format(context)),
+                          label: Text(selectedTime.format(context)),
                           onPressed: _pickTime,
                         ),
                       ],
@@ -273,19 +229,19 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: busy ? null : _attachDeviceLocation,
+                  onPressed: state.busy ? null : _attachDeviceLocation,
                   icon: const Icon(Icons.my_location, size: 16),
                   label: Text(
-                    _locating ? 'Getting location…' : 'Use my location',
+                    state.locating ? 'Getting location…' : 'Use my location',
                   ),
                 ),
               ),
-              if (_attachedLocation != null) ...[
+              if (state.attachedLocation != null) ...[
                 const Text('Location attached', style: AppTextStyles.caption),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: busy ? null : _removeLocation,
+                    onPressed: state.busy ? null : _removeLocation,
                     child: const Text('Remove location'),
                   ),
                 ),
@@ -295,7 +251,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                 decoration: InputDecoration(
                   hintText: 'Campus location or room number',
                   prefixIcon: const Icon(Icons.place_outlined),
-                  suffixIcon: _attachedLocation != null
+                  suffixIcon: state.attachedLocation != null
                       ? const Icon(
                           Icons.gps_fixed,
                           color: AppColors.primary,
@@ -303,12 +259,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                         )
                       : null,
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please specify a campus meeting location';
-                  }
-                  return null;
-                },
+                validator: SessionFormDefaults.validateMeetingPlace,
               ),
               const SizedBox(height: 20),
               const Text('Max Attendees', style: AppTextStyles.h3),
@@ -322,26 +273,29 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                   IconButton.outlined(
                     tooltip: 'Decrease maximum attendees',
                     icon: const Icon(Icons.remove, size: 18),
-                    onPressed: _maxParticipants > 2
-                        ? () => setState(() => _maxParticipants--)
+                    onPressed: state.canDecrementParticipants
+                        ? controller.decrementParticipants
                         : null,
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text('$_maxParticipants', style: AppTextStyles.h2),
+                    child: Text(
+                      '${state.maxParticipants}',
+                      style: AppTextStyles.h2,
+                    ),
                   ),
                   IconButton.outlined(
                     tooltip: 'Increase maximum attendees',
                     icon: const Icon(Icons.add, size: 18),
-                    onPressed: _maxParticipants < 15
-                        ? () => setState(() => _maxParticipants++)
+                    onPressed: state.canIncrementParticipants
+                        ? controller.incrementParticipants
                         : null,
                   ),
                 ],
               ),
               const SizedBox(height: 32),
               ElevatedButton(
-                onPressed: busy ? null : _publishSession,
+                onPressed: state.busy ? null : _publishSession,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),

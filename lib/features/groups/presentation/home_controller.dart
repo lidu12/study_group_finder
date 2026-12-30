@@ -19,7 +19,7 @@ class HomeState {
 
   final String greeting;
   final String subtitle;
-  final List<StudyGroup> myGroups;
+  final AsyncValue<List<StudyGroup>> myGroups;
   final AsyncValue<List<StudySession>> upcomingSessions;
 }
 
@@ -35,7 +35,7 @@ String buildHomeGreeting({
 final homeStateProvider = Provider.autoDispose<HomeState>((ref) {
   final profile = ref.watch(profileProvider);
   final account = ref.watch(profileAccountProvider).valueOrNull;
-  final myGroups = ref.watch(myStudyGroupsProvider);
+  final myGroups = ref.watch(myStudyGroupsAsyncProvider);
   final upcomingSessions = ref.watch(upcomingSessionsProvider);
 
   return HomeState(
@@ -54,6 +54,8 @@ class HomeController {
   HomeController(this._ref);
 
   final Ref _ref;
+
+  void retryGroups() => _ref.invalidate(authProvider);
 
   void retrySessions() => _ref.invalidate(authProvider);
 }

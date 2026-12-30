@@ -91,6 +91,36 @@ void main() {
 
     expect(find.text('The email or password is incorrect.'), findsOneWidget);
   });
+
+  test('AuthFormRules validates registration and sign-in fields', () {
+    expect(AuthFormRules.departments, isNotEmpty);
+    expect(AuthFormRules.studyYears, [1, 2, 3, 4, 5]);
+    expect(
+      AuthFormRules.validateFullName('  '),
+      'Please enter your full name',
+    );
+    expect(AuthFormRules.validateFullName('Lidiya'), isNull);
+    expect(
+      AuthFormRules.validateStudentId(''),
+      'Please enter your AAU student ID',
+    );
+    expect(AuthFormRules.validateStudentId('UGR/0001/16'), isNull);
+    expect(
+      AuthFormRules.validateEmail(' '),
+      'Please enter your email address',
+    );
+    expect(
+      AuthFormRules.validateEmail('invalid'),
+      'Please enter a valid email address',
+    );
+    expect(AuthFormRules.validateEmail('demo@example.test'), isNull);
+    expect(AuthFormRules.validatePassword(''), 'Please enter your password');
+    expect(
+      AuthFormRules.validatePassword('12345'),
+      'Password must be at least 6 characters',
+    );
+    expect(AuthFormRules.validatePassword('123456'), isNull);
+  });
 }
 
 Future<void> _openLogin(WidgetTester tester, AuthRepository repository) {

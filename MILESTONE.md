@@ -15,12 +15,16 @@
   meeting place, AI agenda generation, and session persistence after force-stopping
   were checked.
 - On the current working tree (Flutter 3.47.7), `flutter analyze --fatal-infos`
-  found no issues and `flutter test --coverage` passed all 115 unit and widget
-  tests with 81.3% line coverage (1,427 of 1,756 lines).
-- Those 115 passing tests cover planner retry, failed local group/session save
-  retries, synchronous `sessionsAsyncProvider` mirroring and `authProvider`
-  retry, empty `"My Study Groups"` state, blank group name validation, no-spinner
-  RSVP toggles, extracted Home/Find Groups/Session Details controllers,
+  found no issues, `flutter test --coverage` passed all 124 unit and widget
+  tests with 83.6% line coverage (1,611 of 1,926 lines), and the FastAPI backend
+  unit tests (`python -m unittest discover -s backend\tests -v`) passed all
+  4 tests.
+- Those 124 passing tests cover planner retry and topic bounds, failed local
+  group/session save retries, synchronous `sessionsAsyncProvider` and
+  `myStudyGroupsAsyncProvider` mirroring and `authProvider` retry, empty and
+  error states under `"My Study Groups"` on Home, blank group name validation,
+  no-spinner RSVP toggles, extracted controllers and domain rules for Home, Find
+  Groups, Session Details, Create Session, Profile, Planner, and Auth,
   AM/PM/noon/midnight date-time parsing, future-only Upcoming Sessions filtering,
   and past start-time rejection.
 - All seven main routes passed the 14 automated layout, button-label, and
@@ -30,8 +34,8 @@
   and `integration_test/session_persistence_test.dart`) passed in Chrome on
   30 December 2026, and the Firestore rules tests
   (`rules-tests/profiles.test.mjs`) passed with the Firestore emulator on
-  30 December 2026 (3 tests, 3 passed, 0 failed); FastAPI unit tests still
-  need execution on the final submission.
+  30 December 2026 (3 tests, 3 passed, 0 failed); they have not been re-run
+  since the subsequent controller and icon/splash edits.
 
 ### Latest local command output
 
@@ -39,50 +43,61 @@
 
 ```text
 Analyzing study_group_finder_final_release...                   
-No issues found! (ran in 10.3s)
+No issues found! (ran in 26.6s)
 ```
 
 #### `flutter test --coverage`
 
 ```text
-01:06 +115: All tests passed!
+00:45 +124: All tests passed!
 ```
 
-Line coverage computed from `coverage/lcov.info`: **81.3% (1,427 of 1,756 lines)**.
+Line coverage computed from `coverage/lcov.info`: **83.6% (1,611 of 1,926 lines)**.
+
+#### `python -m unittest discover -s backend\tests -v`
+
+```text
+Ran 4 tests in 0.063s
+
+OK
+```
 
 ## What is still unfinished for the final submission
 
 - Study groups, study sessions, and RSVPs are stored only locally on one device
   in `SharedPreferences`, not synced across devices in Cloud Firestore.
 - The FastAPI group endpoint uses sample records.
-- The launcher icon and splash screen are still Flutter defaults, and there is
-  no `final` Git tag, signed final APK, or GitHub Release uploaded yet; the
-  updated build still needs signing, a physical Android phone check, and release
+- Custom app icons and the Android splash screen now replace the Flutter
+  defaults locally, but the edits are uncommitted and there is no `final` Git
+  tag, signed final APK, or GitHub Release uploaded yet; the updated build
+  still needs committing, signing, a physical Android phone check, and release
   upload.
-- FastAPI unit tests (`backend/tests/`) and a clean-checkout verification run
-  are still pending on the final submission.
-- Android TalkBack and 200% text still need a separate device check, and
+- A clean-checkout verification run (including re-running Chrome integration
+  tests, Firestore rules tests, Flutter tests, and backend tests on the tagged
+  commit) is still pending for the final submission.
+- Android TalkBack and 200% text still need a separate device check, team
+  members still need to review and confirm the newest `AI_USAGE.md` entry, and
   [USER_TEST.md](USER_TEST.md) still has placeholders for the final test date
   and device. See [ACCESSIBILITY.md](ACCESSIBILITY.md) and
   [RELEASE.md](RELEASE.md).
 
 ## Rubric self-score
 
-Self-assessment against the [final project rubric](https://github.com/betsegawlemma/mobile-application-development-course/blob/main/project/rubric.md) (`level ÷ 4 × area points`; total **82.5/100**):
+Self-assessment against the [final project rubric](https://github.com/betsegawlemma/mobile-application-development-course/blob/main/project/rubric.md) (`level ÷ 4 × area points`; total **90/100**):
 
 | Area | Weight | Level | Points | Evidence |
 |---|---:|---:|---:|---|
-| Functionality | 20 | 4 | 20 | Every "must" and "should" user story runs without crashing, and empty lists, offline or server errors, and invalid inputs (including blank group names and past session times) each show a message. |
-| Architecture and code quality | 15 | 3 | 11.25 | Feature-first folders, Riverpod state, immutable models, repository interfaces, and clean `flutter analyze --fatal-infos` are in place, while `ProfileCoursesScreen` and `CreateSessionScreen` still retain minor domain constants and bounds in two widgets. |
-| Data and backend | 15 | 3 | 11.25 | Local persistence, REST endpoints, and Firebase Auth/Firestore are behind interfaces with no committed secret keys and all 3 Firestore rules tests passing in the emulator on 30 December 2026, while groups and sessions remain single-device local only and `My Study Groups` on `HomeScreen` lacks loading/error states. |
-| Testing | 15 | 3 | 11.25 | All 115 unit and widget tests pass with 81.3% line coverage (1,427 of 1,756 lines) covering repository failure paths and screen states alongside passing Chrome runs of `study_group_flows_test.dart` and `session_persistence_test.dart` on 30 December 2026, though there is no `final` tag with green CI yet. |
+| Functionality | 20 | 4 | 20 | Every "must" and "should" user story runs without crashing, and empty lists, offline or server errors, and invalid inputs (including blank group names, planner topic bounds, and past session times) each show a message. |
+| Architecture and code quality | 15 | 4 | 15 | Feature-first folders, Riverpod controllers/providers, domain rule helpers, immutable models, repository interfaces, and clean `flutter analyze --fatal-infos` keep business logic out of widgets across every screen. |
+| Data and backend | 15 | 4 | 15 | Local persistence survives restarts, REST and Firebase Auth/Firestore sources sit behind interfaces with no committed keys and all 3 Firestore rules tests passing in the emulator on 30 December 2026, and every data-loading screen—including `My Study Groups` on `HomeScreen`—handles loading, error, empty, and data states. |
+| Testing | 15 | 3 | 11.25 | All 124 Flutter unit and widget tests (83.6% line coverage, 1,611 of 1,926 lines) and all 4 FastAPI backend tests pass on the working tree alongside 30 December 2026 Chrome integration runs, though there is no `final` tag with green CI yet. |
 | Device feature | 5 | 4 | 5 | `AndroidSessionLocationService` sits behind `SessionLocationService`, handles every platform, service, permission, and timeout outcome with a distinct manual-fallback message, and is tested with a fake `GeolocatorPlatform` in `session_location_service_test.dart`. |
 | AI feature | 5 | 4 | 5 | The AI Study Planner matches `AI_FEATURE.md` with explicit consent and disclosure before calling FastAPI/Gemini through `PlannerRepository`, displays read-only output, handles timeouts/refusals/malformed JSON, and is tested with `MockClient` fakes. |
 | UX and accessibility | 10 | 4 | 10 | The app uses a consistent `AppTheme.lightTheme`, every icon-only button has a tooltip label, and all seven main routes passed the 14 layout, tap-target label, and text-contrast checks at 360 px and 900 px in `test/accessibility_test.dart`. |
-| Documentation | 5 | 3 | 3.75 | `README.md` (with screenshots, TA setup steps, and architecture diagram) and `DECISIONS.md` (three reasoned decisions) are complete, while `AI_USAGE.md` is missing entries for the latest refactored files and final member confirmations. |
+| Documentation | 5 | 3 | 3.75 | `README.md` (with screenshots, TA setup steps, and architecture diagram), `DECISIONS.md` (three reasoned decisions), and updated `AI_USAGE.md` entries are complete, while final member review and personal sign-off on the latest uncommitted changes remain pending. |
 | Process | 5 | 2 | 2.5 | All four members authored and reviewed PRs for Milestone 2 on tag `m2`, whereas final-milestone PRs #18–#20 have no recorded reviews, Tsion has no merged final PR listed, and no `final` tag exists yet. |
-| Release | 5 | 2 | 2.5 | Development and production flavours, version `1.0.0+1`, and `PRIVACY.md` are configured, but the icon and splash are still Flutter defaults and only debug/unsigned CI builds and an earlier pre-edit APK exist with no signed production release attached to a `final` tag yet. |
-| **Total** | **100** | — | **82.5** | — |
+| Release | 5 | 2 | 2.5 | Development and production flavours, version `1.0.0+1`, custom app icons and Android splash screen, and `PRIVACY.md` are configured, but only debug/unsigned CI builds and an earlier pre-edit APK exist with no signed production build attached to a `final` tag yet. |
+| **Total** | **100** | — | **90** | — |
 
 ## Final contributions verified so far
 

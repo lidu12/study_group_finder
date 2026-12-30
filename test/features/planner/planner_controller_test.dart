@@ -46,5 +46,13 @@ void main() {
       controller.reset();
       expect(controller.state.value, isNull);
     });
+
+    test('normalizeTopic trims valid topics and rejects empty or long ones', () {
+      expect(StudyPlanRules.goals, hasLength(4));
+      expect(controller.normalizeTopic('   '), isNull);
+      expect(controller.normalizeTopic('  Dynamic Programming  '), 'Dynamic Programming');
+      expect(controller.normalizeTopic('a' * 120), 'a' * 120);
+      expect(controller.normalizeTopic('a' * 121), isNull);
+    });
   });
 }
