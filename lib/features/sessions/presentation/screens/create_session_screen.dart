@@ -1,15 +1,11 @@
-// State integration drafted with OpenAI Codex. Team review pending.
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../sessions_provider.dart';
-import '../../../profile/presentation/profile_provider.dart';
-import '../../domain/study_session.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
+import '../../data/session_location_service.dart';
+import '../sessions_provider.dart';
 
 class CreateSessionScreen extends ConsumerStatefulWidget {
   const CreateSessionScreen({super.key});
@@ -20,6 +16,8 @@ class CreateSessionScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
+  static const _deviceLocationLabel = 'Device location';
+
   final _formKey = GlobalKey<FormState>();
   final _topicController = TextEditingController();
   final _locationController = TextEditingController(
@@ -30,7 +28,8 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   DateTime _selectedDate = DateTime.now().add(const Duration(days: 2));
   TimeOfDay _selectedTime = const TimeOfDay(hour: 14, minute: 0);
   int _maxParticipants = 5;
-  bool _useGps = false;
+  SessionCoordinates? _attachedLocation;
+  bool _locating = false;
   bool _publishing = false;
 
   @override
@@ -40,54 +39,95 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     super.dispose();
   }
 
-  void _useCampusLocation() {
-    setState(() {
-      _useGps = true;
-      _locationController.text =
-          'AAU 4 Kilo Science Library (9.0353° N, 38.7628° E)';
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Simulated AAU Campus GPS Location Attached! (9.0353° N, 38.7628° E)',
+  Future<void> _attachDeviceLocation() async {
+    if (_locating || _publishing) return;
+    setState(() => _locating = true);
+
+    try {
+      final location = await ref
+          .read(sessionLocationServiceProvider)
+          .currentLocation();
+
+      if (!mounted) return;
+      setState(() {
+        _attachedLocation = location;
+        if (_locationController.text.trim().isEmpty) {
+          _locationController.text = _deviceLocationLabel;
+        }
+      });
+    } on SessionLocationFailure catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not get your location. Enter the meeting place manually.',
+          ),
         ),
-        backgroundColor: AppColors.primary,
-        duration: Duration(seconds: 2),
-      ),
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  void _removeLocation() {
+    setState(() {
+      _attachedLocation = null;
+      if (_locationController.text == _deviceLocationLabel) {
+        _locationController.clear();
+      }
+    });
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 60)),
     );
+    if (picked != null && mounted) {
+      setState(() => _selectedDate = picked);
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _selectedTime,
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedTime = picked);
+    }
   }
 
   Future<void> _publishSession() async {
-    if (_publishing || !_formKey.currentState!.validate()) return;
+    if (_publishing || _locating || !_formKey.currentState!.validate()) return;
     setState(() => _publishing = true);
 
-    final formattedDate =
-        '${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}';
-    final formattedTime = _selectedTime.format(context);
+    final start = DateTime.utc(
+      _selectedDate.year,
+      _selectedDate.month,
+      _selectedDate.day,
+      _selectedTime.hour,
+      _selectedTime.minute,
+    );
 
-    final organizerName = ref.read(profileProvider).name;
     try {
       await ref
           .read(sessionsProvider.notifier)
-          .add(
-            StudySession(
-              id: 'sess_${DateTime.now().microsecondsSinceEpoch}',
-              courseCode: _selectedCourse,
-              topic: _topicController.text.trim(),
-              date: formattedDate,
-              startTime: formattedTime,
-              endTime: TimeOfDay(
-                hour: (_selectedTime.hour + 2) % 24,
-                minute: _selectedTime.minute,
-              ).format(context),
-              meetingPlace: _locationController.text.trim(),
-              organizerName: organizerName,
-              memberNames: [organizerName],
-              isJoined: true,
-              latitude: _useGps ? 9.0353 : null,
-              longitude: _useGps ? 38.7628 : null,
-              maxParticipants: _maxParticipants,
-            ),
+          .publish(
+            courseCode: _selectedCourse,
+            topic: _topicController.text,
+            start: start,
+            meetingPlace: _locationController.text,
+            formatTime: (time) => TimeOfDay.fromDateTime(time).format(context),
+            latitude: _attachedLocation?.latitude,
+            longitude: _attachedLocation?.longitude,
+            maxParticipants: _maxParticipants,
           );
     } catch (_) {
       if (!mounted) return;
@@ -98,34 +138,35 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     } finally {
       if (mounted) setState(() => _publishing = false);
     }
-    if (!mounted) return;
 
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Study session successfully published!'),
         backgroundColor: AppColors.success,
       ),
     );
-
     context.go('/home');
   }
 
   @override
   Widget build(BuildContext context) {
+    final busy = _locating || _publishing;
+
     return Scaffold(
       appBar: AppBar(title: const Text('Create Study Session')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Course Selector
               const Text('Target Course', style: AppTextStyles.h3),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _selectedCourse,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.school_outlined),
                 ),
@@ -147,13 +188,11 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                     child: Text('SEng4131 - Artificial Intelligence'),
                   ),
                 ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _selectedCourse = val);
+                onChanged: (value) {
+                  if (value != null) setState(() => _selectedCourse = value);
                 },
               ),
               const SizedBox(height: 20),
-
-              // Study Topic Field
               const Text('Study Topic & Agenda', style: AppTextStyles.h3),
               const SizedBox(height: 8),
               TextFormField(
@@ -170,9 +209,8 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                 },
               ),
               const SizedBox(height: 20),
-
-              // Date & Time Pickers
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
@@ -185,19 +223,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                           label: Text(
                             '${_selectedDate.year}-${_selectedDate.month}-${_selectedDate.day}',
                           ),
-                          onPressed: () async {
-                            final picked = await showDatePicker(
-                              context: context,
-                              initialDate: _selectedDate,
-                              firstDate: DateTime.now(),
-                              lastDate: DateTime.now().add(
-                                const Duration(days: 60),
-                              ),
-                            );
-                            if (picked != null && mounted) {
-                              setState(() => _selectedDate = picked);
-                            }
-                          },
+                          onPressed: _pickDate,
                         ),
                       ],
                     ),
@@ -212,15 +238,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                         OutlinedButton.icon(
                           icon: const Icon(Icons.access_time, size: 18),
                           label: Text(_selectedTime.format(context)),
-                          onPressed: () async {
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: _selectedTime,
-                            );
-                            if (picked != null && mounted) {
-                              setState(() => _selectedTime = picked);
-                            }
-                          },
+                          onPressed: _pickTime,
                         ),
                       ],
                     ),
@@ -228,26 +246,38 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                 ],
               ),
               const SizedBox(height: 20),
-
-              // Meeting Place with AAU Campus GPS Action
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Meeting Place', style: AppTextStyles.h3),
-                  TextButton.icon(
-                    onPressed: _useCampusLocation,
-                    icon: const Icon(Icons.my_location, size: 16),
-                    label: const Text('Use AAU GPS'),
-                  ),
-                ],
-              ),
+              const Text('Meeting Place', style: AppTextStyles.h3),
               const SizedBox(height: 8),
+              const Text(
+                'Enter a meeting place or attach your current coordinates.',
+                style: AppTextStyles.caption,
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: busy ? null : _attachDeviceLocation,
+                  icon: const Icon(Icons.my_location, size: 16),
+                  label: Text(
+                    _locating ? 'Getting location…' : 'Use my location',
+                  ),
+                ),
+              ),
+              if (_attachedLocation != null) ...[
+                const Text('Location attached', style: AppTextStyles.caption),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: busy ? null : _removeLocation,
+                    child: const Text('Remove location'),
+                  ),
+                ),
+              ],
               TextFormField(
                 controller: _locationController,
                 decoration: InputDecoration(
                   hintText: 'Campus location or room number',
                   prefixIcon: const Icon(Icons.place_outlined),
-                  suffixIcon: _useGps
+                  suffixIcon: _attachedLocation != null
                       ? const Icon(
                           Icons.gps_fixed,
                           color: AppColors.primary,
@@ -263,51 +293,37 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
                 },
               ),
               const SizedBox(height: 20),
-
-              // Max Attendees Stepper
+              const Text('Max Attendees', style: AppTextStyles.h3),
+              const Text(
+                'Recommended size for focus: 3 - 6',
+                style: AppTextStyles.caption,
+              ),
+              const SizedBox(height: 8),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Max Attendees', style: AppTextStyles.h3),
-                      Text(
-                        'Recommended size for focus: 3 - 6',
-                        style: AppTextStyles.caption,
-                      ),
-                    ],
+                  IconButton.outlined(
+                    tooltip: 'Decrease maximum attendees',
+                    icon: const Icon(Icons.remove, size: 18),
+                    onPressed: _maxParticipants > 2
+                        ? () => setState(() => _maxParticipants--)
+                        : null,
                   ),
-                  Row(
-                    children: [
-                      IconButton.outlined(
-                        icon: const Icon(Icons.remove, size: 18),
-                        onPressed: _maxParticipants > 2
-                            ? () => setState(() => _maxParticipants--)
-                            : null,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          '$_maxParticipants',
-                          style: AppTextStyles.h2,
-                        ),
-                      ),
-                      IconButton.outlined(
-                        icon: const Icon(Icons.add, size: 18),
-                        onPressed: _maxParticipants < 15
-                            ? () => setState(() => _maxParticipants++)
-                            : null,
-                      ),
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text('$_maxParticipants', style: AppTextStyles.h2),
+                  ),
+                  IconButton.outlined(
+                    tooltip: 'Increase maximum attendees',
+                    icon: const Icon(Icons.add, size: 18),
+                    onPressed: _maxParticipants < 15
+                        ? () => setState(() => _maxParticipants++)
+                        : null,
                   ),
                 ],
               ),
               const SizedBox(height: 32),
-
-              // Publish Button
               ElevatedButton(
-                onPressed: _publishing ? null : _publishSession,
+                onPressed: busy ? null : _publishSession,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),

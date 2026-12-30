@@ -65,4 +65,47 @@ void main() {
       ),
     );
   });
+
+  test(
+    'reports a refused server response and leaves saved plans empty',
+    () async {
+      final client = MockClient((_) async => http.Response('{}', 503));
+      final repository = RestPlannerRepository(client, endpoint);
+
+      await expectLater(
+        generate(repository),
+        throwsA(
+          isA<PlannerRequestFailure>().having(
+            (error) => error.message,
+            'message',
+            contains('server could not generate'),
+          ),
+        ),
+      );
+      expect(await repository.getSavedPlans(), isEmpty);
+    },
+  );
+
+  test('rejects an agenda whose duration disagrees with the request', () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        '{"items":[{"order":1,"durationMinutes":45,"title":"Practice",'
+        '"description":"Build a screen","isBreak":false}]}',
+        200,
+      ),
+    );
+    final repository = RestPlannerRepository(client, endpoint);
+
+    await expectLater(
+      generate(repository),
+      throwsA(
+        isA<PlannerRequestFailure>().having(
+          (error) => error.message,
+          'message',
+          contains('unreadable'),
+        ),
+      ),
+    );
+    expect(await repository.getSavedPlans(), isEmpty);
+  });
 }

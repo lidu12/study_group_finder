@@ -1,6 +1,19 @@
 # Accessibility audit — Study Group Finder
 
-## First pass
+## Final automated check
+
+On 30 December 2026, `test/accessibility_test.dart` passed 14 checks using
+Flutter 3.47.7. It opened Home, Find Groups, AI Planner, guest Profile,
+Login, Create Session, and Session Details at both 360 px and 900 px.
+Each route passed the layout, tappable-label, and text-contrast checks
+for the displayed test state.
+
+We added labels to the notification, clear-search, create-group, password
+visibility, and availability close controls. We fixed wrapping on narrow
+screens and darkened low-contrast text. Android TalkBack, 200% text scaling,
+and signed-in profile dialogs still need a separate device check.
+
+## Milestone 2 first pass
 
 - Environment checked: Chrome on Windows.
 - Screens reviewed: Find Groups and Profile.

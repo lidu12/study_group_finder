@@ -1,3 +1,54 @@
+# Final submission — Study Group Finder
+
+## What works
+
+- Firebase sign-in and the signed-in student's profile.
+- Find Groups using the hosted FastAPI backend.
+- Study session creation and local persistence after closing and reopening the app.
+- Android device location, with a typed meeting place when permission is denied or location times out.
+- AI Planner with consent and agenda generation through FastAPI and Gemini.
+
+## Verification so far
+
+- Signed production APK installed and opened on an Android phone.
+- On the phone, sign-in, Find Groups, location attachment, manual meeting place,
+  and AI agenda generation were checked.
+- After installing the persistence fix, a newly published session was still
+  visible after force-stopping and reopening the Android app.
+- Flutter analyzer found no issues. All 71 unit and widget tests passed,
+  with 74.9% line coverage (1,175 of 1,568 lines).
+- Five Chrome integration scenarios passed for registration, sign-in and
+  saved courses, group filtering, RSVP, and AI consent and agenda generation.
+  The separate session persistence integration test also passed in Chrome.
+- The latest tests cover planner retry after a server rejection and local
+  group and session saves that fail and then succeed on retry.
+- All seven main routes passed the automated layout, button-label, and
+  text-contrast checks at 360 px and 900 px in the states tested.
+
+
+
+## What is still unfinished for the final submission
+
+- The FastAPI group endpoint uses sample records.
+- The APK for the final commit needs signing, a phone check, and upload
+  to the GitHub Release. The workflow for the final tag is pending.
+- Android TalkBack and 200% text still need a separate device check.
+  See [ACCESSIBILITY.md](ACCESSIBILITY.md) and [RELEASE.md](RELEASE.md).
+
+## Final contributions verified so far
+
+- Tesnim Hussien authored PR #17 for Firebase emulators and Firestore rules tests.
+  Lidiya reviewed and approved it.
+- Lidiya Aramde authored PR #18 for local persistence and Firebase tests and
+  PR #19 for the Gemini planner. The session persistence integration test was
+  added in commit `5f8eed6`.
+- Ruth Zelalem authored PR #20 for GitHub Actions analyzer and test checks.
+  It was merged into `main`. Ruth also reported a passing Android session
+  persistence check.
+- Tsion Bizuayehu (`tsion875`) helped test the app during final verification.
+
+---
+
 # Milestone 2 — Study Group Finder
 
 ## What works
@@ -20,14 +71,13 @@
 - **Milestone 1 improvement.** PR #7 added widget tests for creating a
   study session and joining or leaving a session.
 
-## What is still unfinished
+## Milestone 2 limitations at the time
 
-- The study session screens use in-memory data. PR #13 adds a Firestore
-  session repository, and the session screens still need to be connected
-  to it.
-- The FastAPI group endpoint uses sample records.
-- The signed production build and Android TalkBack audit are pending.
-  See `RELEASE.md` and `ACCESSIBILITY.md` for the first-pass checklists.
+- Study sessions used in-memory data at this milestone. PR #13 proposed
+  a Firestore session repository. The final app saves and restores sessions
+  in local device storage.
+- FastAPI returned sample group records.
+- The signed build and Android TalkBack audit were pending at the end of Milestone 2.
 
 ## Milestone 2 plan and data sources
 

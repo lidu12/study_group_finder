@@ -1,37 +1,39 @@
-# Release checklist — Study Group Finder
+# Release checklist - Study Group Finder
 
-## App identity
+## Android builds
 
-- [x] Android application ID: `com.aau.studygroupfinder.study_group_finder`.
-- [x] Current version and build: `1.0.0+1`.
-- [ ] Review the launcher icon and splash screen for the final build.
+| Flavour | Application ID | Backend |
+| --- | --- | --- |
+| Development | `com.aau.studygroupfinder.study_group_finder.dev` | Firebase emulators and local FastAPI |
+| Production | `com.aau.studygroupfinder.study_group_finder` | Team Firebase project and hosted HTTPS FastAPI |
 
-## Configuration
+The current version is `1.0.0+1`. GitHub Actions builds both flavours and
+uploads `production-unsigned-apk` when `PRODUCTION_API_BASE_URL` is set to
+the hosted HTTPS endpoint.
 
-- [x] The development setup uses FastAPI on `127.0.0.1:8000` and the
-  team's Firebase project for authentication and profiles.
-- [x] Firestore profile rules restrict access to the signed-in owner.
-- [ ] Configure development and production flavours and verify the
-  production endpoints.
-- [ ] Review release logging, permissions, and secret handling.
+## Verification
 
-## Quality
+- [x] An earlier signed production APK opened on a physical Android phone.
+- [x] The phone checks covered sign-in, group discovery, location attachment,
+  manual meeting-place entry, agenda generation, and session persistence.
+- [x] The release checkout passed Flutter analysis, 74 unit and widget tests,
+  and both Chrome integration files. See [MILESTONE.md](MILESTONE.md).
+- [x] Automated layout, control labels, and contrast were checked at 360 px
+  and 900 px. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
+- [ ] Rerun verification from a clean checkout of the final submission.
+- [ ] Verify the updated signed production build on a physical Android phone.
+- [ ] Record final TalkBack and 200% text checks on Android.
 
-- [x] Verified the saved course filter, FastAPI groups, and Firebase profile
-  flows in Chrome.
-- [x] On the Find Groups branch, the analyzer found no issues and all
-  29 Flutter tests passed using Flutter 3.47.7.
-- [ ] Rerun the required checks on the exact Milestone 2 submission commit.
-- [ ] Complete the Android accessibility audit, including TalkBack and
-  200% text. Check supported themes and languages.
-- [ ] Check offline behaviour and denied permissions for the final build.
+## Publish the final release
 
-## Build and distribution
+1. Merge the reviewed release branch into `main` and verify that commit.
+2. Push the `final` tag and check that the workflow passes on the tag.
+3. Download `production-unsigned-apk` from the run for that commit.
+4. Use Android SDK Build Tools to run `zipalign`, sign with `apksigner sign`,
+   and check the signed file with `apksigner verify --verbose`.
+5. Install the signed APK on an Android phone and test the main flows.
+6. Attach the signed APK to the GitHub Release for `final` and check that the
+   release link opens.
 
-- [ ] Configure Android release signing and back up the keystore securely.
-- [ ] Build a signed production APK and check its size.
-- [ ] If obfuscation is enabled, keep the matching debug symbols.
-- [ ] Document how testers will receive and install the signed build.
-- [ ] Check that the privacy policy matches the final app.
-- [ ] Record tester feedback and review any crash reports.
-- [ ] Push the `m2` tag after final verification.
+Keep the signing key, signing password, and server `.env` private.
+See [PRIVACY.md](PRIVACY.md) for the app's data-safety table.

@@ -1,0 +1,61 @@
+name: Flutter checks and Android build
+
+on:
+  push:
+    branches:
+      - main
+      - feature/final-android-release
+    tags:
+      - final
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    runs-on: ubuntu-latest
+    env:
+      PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --fatal-infos
+      - run: flutter test --coverage
+      - name: Build development APK
+        if: github.event_name == 'push'
+        run: |
+          flutter build apk --debug --flavor development \
+            --dart-define=GROUPS_API_URL=http://10.0.2.2:8000/groups \
+            --dart-define=API_BASE_URL=http://10.0.2.2:8000
+      - name: Build unsigned production APK
+        if: github.event_name == 'push' && env.PRODUCTION_API_BASE_URL != ''
+        shell: bash
+        run: |
+          base_url="${PRODUCTION_API_BASE_URL%/}"
+          if [[ "$base_url" != https://* ]]; then
+            echo 'PRODUCTION_API_BASE_URL must be an HTTPS URL.' >&2
+            exit 1
+          fi
+          flutter build apk --release --flavor production \
+            --dart-define="GROUPS_API_URL=$base_url/groups" \
+            --dart-define="API_BASE_URL=$base_url"
+      - name: Upload unsigned production APK
+        if: github.event_name == 'push' && env.PRODUCTION_API_BASE_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-unsigned-apk
+          path: build/app/outputs/flutter-apk/app-production-release.apk
+          if-no-files-found: error
+

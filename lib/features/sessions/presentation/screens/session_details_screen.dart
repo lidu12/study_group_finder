@@ -135,11 +135,12 @@ class SessionDetailsScreen extends ConsumerWidget {
                               session.meetingPlace,
                               style: AppTextStyles.body,
                             ),
-                            if (session.latitude != null)
+                            if (session.latitude != null &&
+                                session.longitude != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 4.0),
                                 child: Text(
-                                  'GPS: ${session.latitude}° N, ${session.longitude}° E (AAU Campus)',
+                                  'GPS: ${session.latitude!.toStringAsFixed(5)}, ${session.longitude!.toStringAsFixed(5)}',
                                   style: AppTextStyles.caption.copyWith(
                                     color: AppColors.primary,
                                   ),
@@ -159,7 +160,10 @@ class SessionDetailsScreen extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Attendees', style: AppTextStyles.h2),
+                const Expanded(
+                  child: Text('Attendees', style: AppTextStyles.h2),
+                ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,

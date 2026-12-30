@@ -6,8 +6,10 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show appFlavor;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/router/app_router.dart';
+import 'core/storage/local_activity_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/auth_provider.dart';
 import 'features/profile/presentation/profile_provider.dart';
@@ -50,9 +52,14 @@ Future<void> main() async {
     );
   }
 
+  final activityPreferences = await SharedPreferencesWithCache.create(
+    cacheOptions: const SharedPreferencesWithCacheOptions(),
+  );
+
   runApp(
     ProviderScope(
       overrides: [
+        localActivityPreferencesProvider.overrideWithValue(activityPreferences),
         profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
       ],
       child: const StudyGroupFinderApp(),
