@@ -193,3 +193,11 @@ AI tools supported our learning and development throughout the project. They hel
 Our team remained responsible for the project requirements, implementation decisions, feature integration, corrections and verification. We checked the application using Flutter analysis, automated tests and manual testing.
 
 Only confirmed testing results are reported as successful. Any incomplete verification or unmerged implementation is identified separately.
+
+## Final fixes, 30 December 2026
+
+| Member | Tool | Files | Level | AI assistance | What I checked |
+|---|---|---|---|---|---|
+| Lidiya Aramde | Gemini (Antigravity) | Home, Find Groups, Session Details and Create Session screens; group and session controllers, providers and models; related unit, widget and integration tests; `MILESTONE.md`; `RELEASE.md` | 2 | Added screen states, moved logic out of widgets, added past-session handling and group name validation, wrote tests and updated documents | Ran the app, tested future and past session times, ran both integration test files and the Firestore rules tests |
+
+Problem verified: the app accepted past session start times. After the fix, I confirmed that a past time is rejected.
