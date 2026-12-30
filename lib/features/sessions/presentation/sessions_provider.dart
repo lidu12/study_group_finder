@@ -30,6 +30,11 @@ final sessionsProvider =
       );
     });
 
+final sessionsAsyncProvider = FutureProvider<List<StudySession>>((ref) async {
+  final sessions = ref.watch(sessionsProvider);
+  return sessions;
+});
+
 // Drafted with OpenAI Codex. Team review pending.
 class SessionsController extends StateNotifier<List<StudySession>> {
   SessionsController(

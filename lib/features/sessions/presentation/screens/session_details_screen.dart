@@ -48,9 +48,32 @@ class SessionDetailsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final session = ref
-        .watch(sessionsProvider)
-        .where((item) => item.id == sessionId)
+    final sessions = ref.watch(sessionsAsyncProvider);
+    if (sessions.isLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Session Details')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (sessions.hasError) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Session Details')),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Could not load session details.'),
+              TextButton(
+                onPressed: () => ref.invalidate(sessionsAsyncProvider),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final session = sessions.valueOrNull
+        ?.where((item) => item.id == sessionId)
         .firstOrNull;
     if (session == null) {
       return Scaffold(
