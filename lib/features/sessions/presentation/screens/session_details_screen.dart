@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../sessions_provider.dart';
+import '../../../auth/presentation/auth_provider.dart';
 import '../../../profile/presentation/profile_provider.dart';
 import '../../domain/study_session.dart';
 
@@ -64,7 +65,7 @@ class SessionDetailsScreen extends ConsumerWidget {
             children: [
               const Text('Could not load session details.'),
               TextButton(
-                onPressed: () => ref.invalidate(sessionsAsyncProvider),
+                onPressed: () => ref.invalidate(authProvider),
                 child: const Text('Retry'),
               ),
             ],

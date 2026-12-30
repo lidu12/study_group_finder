@@ -3,7 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:study_group_finder/features/auth/domain/auth_repository.dart';
+import 'package:study_group_finder/features/auth/presentation/auth_provider.dart';
+import 'package:study_group_finder/features/groups/domain/groups_repository.dart';
+import 'package:study_group_finder/features/groups/domain/study_group.dart';
+import 'package:study_group_finder/features/groups/presentation/groups_provider.dart';
 import 'package:study_group_finder/features/groups/presentation/screens/home_screen.dart';
+import 'package:study_group_finder/features/profile/presentation/profile_provider.dart';
+import 'package:study_group_finder/features/sessions/domain/sessions_repository.dart';
 import 'package:study_group_finder/features/sessions/domain/study_session.dart';
 import 'package:study_group_finder/features/sessions/presentation/screens/session_details_screen.dart';
 import 'package:study_group_finder/features/sessions/presentation/sessions_provider.dart';
@@ -22,31 +29,121 @@ const _session = StudySession(
   isJoined: true,
 );
 
+const _otherGroup = StudyGroup(
+  id: 'other-group',
+  name: 'Other Study Group',
+  courseCode: 'CS101',
+  courseName: 'Intro to CS',
+  description: 'A group the student has not joined.',
+  creatorName: 'Another Student',
+  memberCount: 3,
+  isMember: false,
+);
+
 void main() {
+  test(
+    'sessionsAsyncProvider mirrors account loading and error states',
+    () async {
+      final loadingContainer = ProviderContainer(
+        overrides: [
+          profileAccountProvider.overrideWithValue(
+            const AsyncLoading<AuthAccount?>(),
+          ),
+          sessionsRepositoryProvider.overrideWithValue(
+            _SessionsRepository([_session]),
+          ),
+        ],
+      );
+      addTearDown(loadingContainer.dispose);
+      expect(
+        loadingContainer.read(sessionsAsyncProvider),
+        isA<AsyncLoading<List<StudySession>>>(),
+      );
+
+      final error = StateError('Test auth failure');
+      final errorContainer = ProviderContainer(
+        overrides: [
+          profileAccountProvider.overrideWithValue(
+            AsyncError<AuthAccount?>(error, StackTrace.empty),
+          ),
+          sessionsRepositoryProvider.overrideWithValue(
+            _SessionsRepository([_session]),
+          ),
+        ],
+      );
+      addTearDown(errorContainer.dispose);
+      final errorState = errorContainer.read(sessionsAsyncProvider);
+      expect(errorState.isLoading, isFalse);
+      expect(errorState.hasError, isTrue);
+      expect(errorState.error, same(error));
+
+      final dataContainer = ProviderContainer(
+        overrides: [
+          profileAccountProvider.overrideWithValue(
+            const AsyncData<AuthAccount?>(null),
+          ),
+          sessionsRepositoryProvider.overrideWithValue(
+            _SessionsRepository([_session]),
+          ),
+        ],
+      );
+      addTearDown(dataContainer.dispose);
+      final dataState = dataContainer.read(sessionsAsyncProvider);
+      expect(dataState.isLoading, isFalse);
+      expect(dataState.hasError, isFalse);
+      expect(dataState.value, [_session]);
+    },
+  );
+
   testWidgets('Home shows loading while upcoming sessions load', (
     tester,
   ) async {
-    final response = Completer<List<StudySession>>();
-    await _pumpHome(tester, () => response.future);
+    final accounts = StreamController<AuthAccount?>();
+    addTearDown(() => unawaited(accounts.close()));
+    await _pumpHome(tester, [
+      authProvider.overrideWith((ref) => accounts.stream),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([_session]),
+      ),
+    ]);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    response.complete([_session]);
+    accounts.add(null);
     await tester.pumpAndSettle();
     expect(find.text('${_session.topic} (Joined)'), findsOneWidget);
   });
 
   testWidgets('Home can retry a failed upcoming session load', (tester) async {
     var shouldFail = true;
-    await _pumpHome(tester, () async {
-      if (shouldFail) throw StateError('Test session load failure');
-      return [_session];
-    });
+    StreamController<AuthAccount?>? retryStream;
+    addTearDown(() => unawaited(retryStream?.close()));
+
+    await _pumpHome(tester, [
+      authProvider.overrideWith((ref) {
+        if (shouldFail) {
+          return Stream<AuthAccount?>.error(
+            StateError('Test session load failure'),
+          );
+        }
+        retryStream = StreamController<AuthAccount?>();
+        return retryStream!.stream;
+      }),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([_session]),
+      ),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('Could not load upcoming sessions.'), findsOneWidget);
     shouldFail = false;
     await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    retryStream!.add(null);
     await tester.pumpAndSettle();
 
     expect(find.text('${_session.topic} (Joined)'), findsOneWidget);
@@ -54,21 +151,50 @@ void main() {
   });
 
   testWidgets('Home shows an empty upcoming sessions message', (tester) async {
-    await _pumpHome(tester, () async => []);
+    await _pumpHome(tester, [
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository(const []),
+      ),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('No upcoming study sessions yet.'), findsOneWidget);
   });
 
+  testWidgets(
+    'Home shows an empty message under My Study Groups when none are joined',
+    (tester) async {
+      await _pumpHome(tester, [
+        groupsRepositoryProvider.overrideWithValue(
+          _GroupsRepository(const [_otherGroup]),
+        ),
+        sessionsRepositoryProvider.overrideWithValue(
+          _SessionsRepository([_session]),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Study Groups'), findsOneWidget);
+      expect(find.text('No study groups joined yet.'), findsOneWidget);
+    },
+  );
+
   testWidgets('Session Details shows loading while session data loads', (
     tester,
   ) async {
-    final response = Completer<List<StudySession>>();
-    await _pumpDetails(tester, () => response.future);
+    final accounts = StreamController<AuthAccount?>();
+    addTearDown(() => unawaited(accounts.close()));
+    await _pumpDetails(tester, [
+      authProvider.overrideWith((ref) => accounts.stream),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([_session]),
+      ),
+    ]);
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    response.complete([_session]);
+    accounts.add(null);
     await tester.pumpAndSettle();
     expect(find.text(_session.topic), findsOneWidget);
   });
@@ -77,15 +203,33 @@ void main() {
     tester,
   ) async {
     var shouldFail = true;
-    await _pumpDetails(tester, () async {
-      if (shouldFail) throw StateError('Test session load failure');
-      return [_session];
-    });
+    StreamController<AuthAccount?>? retryStream;
+    addTearDown(() => unawaited(retryStream?.close()));
+
+    await _pumpDetails(tester, [
+      authProvider.overrideWith((ref) {
+        if (shouldFail) {
+          return Stream<AuthAccount?>.error(
+            StateError('Test session load failure'),
+          );
+        }
+        retryStream = StreamController<AuthAccount?>();
+        return retryStream!.stream;
+      }),
+      profileAccountProvider.overrideWith((ref) => ref.watch(authProvider)),
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository([_session]),
+      ),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('Could not load session details.'), findsOneWidget);
     shouldFail = false;
     await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    retryStream!.add(null);
     await tester.pumpAndSettle();
 
     expect(find.text(_session.topic), findsOneWidget);
@@ -95,37 +239,176 @@ void main() {
   testWidgets('Session Details shows an empty message for a missing session', (
     tester,
   ) async {
-    await _pumpDetails(tester, () async => []);
+    await _pumpDetails(tester, [
+      sessionsRepositoryProvider.overrideWithValue(
+        _SessionsRepository(const []),
+      ),
+    ]);
     await tester.pumpAndSettle();
 
     expect(find.text('Session not found'), findsOneWidget);
   });
+
+  testWidgets(
+    'joining and leaving a session on Session Details does not show a loading spinner',
+    (tester) async {
+      final initial = _session.copyWith(
+        isJoined: false,
+        memberNames: const ['Organizer'],
+      );
+      var pendingSave = Completer<void>();
+      final repository = _SessionsRepository(
+        [initial],
+        onSave: () => pendingSave.future,
+      );
+
+      await _pumpDetails(tester, [
+        sessionsRepositoryProvider.overrideWithValue(repository),
+      ]);
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SessionDetailsScreen)),
+      );
+      var sawLoading = false;
+      container.listen<AsyncValue<List<StudySession>>>(sessionsAsyncProvider, (
+        _,
+        next,
+      ) {
+        if (next.isLoading) sawLoading = true;
+      });
+
+      await tester.tap(find.text('Join Study Session (RSVP)'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      pendingSave.complete();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Leave Study Session'), findsOneWidget);
+
+      pendingSave = Completer<void>();
+      await tester.tap(find.text('Leave Study Session'));
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      pendingSave.complete();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Join Study Session (RSVP)'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(sawLoading, isFalse);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Home does not show a loading spinner when joining or leaving a session',
+    (tester) async {
+      final initial = _session.copyWith(
+        isJoined: false,
+        memberNames: const ['Organizer'],
+      );
+      var pendingSave = Completer<void>();
+      final repository = _SessionsRepository(
+        [initial],
+        onSave: () => pendingSave.future,
+      );
+
+      await _pumpHome(tester, [
+        sessionsRepositoryProvider.overrideWithValue(repository),
+      ]);
+      await tester.pumpAndSettle();
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeScreen)),
+      );
+      var sawLoading = false;
+      container.listen<AsyncValue<List<StudySession>>>(sessionsAsyncProvider, (
+        _,
+        next,
+      ) {
+        if (next.isLoading) sawLoading = true;
+      });
+
+      final joinFuture = container
+          .read(sessionsProvider.notifier)
+          .toggleRsvp(_sessionId, 'Test Student');
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      pendingSave.complete();
+      await joinFuture;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('${_session.topic} (Joined)'), findsOneWidget);
+
+      pendingSave = Completer<void>();
+      final leaveFuture = container
+          .read(sessionsProvider.notifier)
+          .toggleRsvp(_sessionId, 'Test Student');
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      pendingSave.complete();
+      await leaveFuture;
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text(_session.topic), findsOneWidget);
+      expect(sawLoading, isFalse);
+    },
+  );
 }
 
-Future<void> _pumpHome(
-  WidgetTester tester,
-  Future<List<StudySession>> Function() load,
-) async {
+Future<void> _pumpHome(WidgetTester tester, List<Override> overrides) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [sessionsAsyncProvider.overrideWith((ref) => load())],
+      overrides: overrides,
       child: const MaterialApp(home: HomeScreen()),
     ),
   );
   await tester.pump();
 }
 
-Future<void> _pumpDetails(
-  WidgetTester tester,
-  Future<List<StudySession>> Function() load,
-) async {
+Future<void> _pumpDetails(WidgetTester tester, List<Override> overrides) async {
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [sessionsAsyncProvider.overrideWith((ref) => load())],
+      overrides: overrides,
       child: const MaterialApp(
         home: SessionDetailsScreen(sessionId: _sessionId),
       ),
     ),
   );
   await tester.pump();
+}
+
+class _SessionsRepository implements SessionsRepository {
+  _SessionsRepository(this._sessions, {this.onSave});
+
+  List<StudySession> _sessions;
+  final Future<void> Function()? onSave;
+
+  @override
+  List<StudySession> read() => _sessions;
+
+  @override
+  Future<void> save(List<StudySession> value) async {
+    await onSave?.call();
+    _sessions = List.unmodifiable(value);
+  }
+}
+
+class _GroupsRepository implements GroupsRepository {
+  _GroupsRepository(this._groups);
+
+  List<StudyGroup> _groups;
+
+  @override
+  List<StudyGroup> read() => _groups;
+
+  @override
+  Future<void> save(List<StudyGroup> value) async {
+    _groups = List.unmodifiable(value);
+  }
 }

@@ -30,9 +30,16 @@ final sessionsProvider =
       );
     });
 
-final sessionsAsyncProvider = FutureProvider<List<StudySession>>((ref) async {
-  final sessions = ref.watch(sessionsProvider);
-  return sessions;
+final sessionsAsyncProvider = Provider<AsyncValue<List<StudySession>>>((ref) {
+  final account = ref.watch(profileAccountProvider);
+  if (account.isLoading) return const AsyncLoading<List<StudySession>>();
+  if (account.hasError) {
+    return AsyncError<List<StudySession>>(
+      account.error!,
+      account.stackTrace ?? StackTrace.empty,
+    );
+  }
+  return AsyncData(ref.watch(sessionsProvider));
 });
 
 // Drafted with OpenAI Codex. Team review pending.
