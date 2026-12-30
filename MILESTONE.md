@@ -10,30 +10,79 @@
 
 ## Verification so far
 
-- Signed production APK installed and opened on an Android phone.
-- On the phone, sign-in, Find Groups, location attachment, manual meeting place,
-  and AI agenda generation were checked.
-- After installing the persistence fix, a newly published session was still
-  visible after force-stopping and reopening the Android app.
-- Flutter analyzer found no issues. All 71 unit and widget tests passed,
-  with 74.9% line coverage (1,175 of 1,568 lines).
-- Five Chrome integration scenarios passed for registration, sign-in and
-  saved courses, group filtering, RSVP, and AI consent and agenda generation.
-  The separate session persistence integration test also passed in Chrome.
-- The latest tests cover planner retry after a server rejection and local
-  group and session saves that fail and then succeed on retry.
-- All seven main routes passed the automated layout, button-label, and
-  text-contrast checks at 360 px and 900 px in the states tested.
+- Signed production APK installed and opened on an earlier Android phone check.
+- On that earlier phone check, sign-in, Find Groups, location attachment, manual
+  meeting place, AI agenda generation, and session persistence after force-stopping
+  were checked.
+- On the current working tree (Flutter 3.47.7), `flutter analyze --fatal-infos`
+  found no issues and `flutter test --coverage` passed all 115 unit and widget
+  tests with 81.3% line coverage (1,427 of 1,756 lines).
+- Those 115 passing tests cover planner retry, failed local group/session save
+  retries, synchronous `sessionsAsyncProvider` mirroring and `authProvider`
+  retry, empty `"My Study Groups"` state, blank group name validation, no-spinner
+  RSVP toggles, extracted Home/Find Groups/Session Details controllers,
+  AM/PM/noon/midnight date-time parsing, future-only Upcoming Sessions filtering,
+  and past start-time rejection.
+- All seven main routes passed the 14 automated layout, button-label, and
+  text-contrast checks in `test/accessibility_test.dart` at 360 px and 900 px
+  in the states tested.
+- Both integration test files (`integration_test/study_group_flows_test.dart`
+  and `integration_test/session_persistence_test.dart`) passed in Chrome on
+  30 December 2026, and the Firestore rules tests
+  (`rules-tests/profiles.test.mjs`) passed with the Firestore emulator on
+  30 December 2026 (3 tests, 3 passed, 0 failed); FastAPI unit tests still
+  need execution on the final submission.
 
+### Latest local command output
 
+#### `flutter analyze --fatal-infos`
+
+```text
+Analyzing study_group_finder_final_release...                   
+No issues found! (ran in 10.3s)
+```
+
+#### `flutter test --coverage`
+
+```text
+01:06 +115: All tests passed!
+```
+
+Line coverage computed from `coverage/lcov.info`: **81.3% (1,427 of 1,756 lines)**.
 
 ## What is still unfinished for the final submission
 
+- Study groups, study sessions, and RSVPs are stored only locally on one device
+  in `SharedPreferences`, not synced across devices in Cloud Firestore.
 - The FastAPI group endpoint uses sample records.
-- The APK for the final commit needs signing, a phone check, and upload
-  to the GitHub Release. The workflow for the final tag is pending.
-- Android TalkBack and 200% text still need a separate device check.
-  See [ACCESSIBILITY.md](ACCESSIBILITY.md) and [RELEASE.md](RELEASE.md).
+- The launcher icon and splash screen are still Flutter defaults, and there is
+  no `final` Git tag, signed final APK, or GitHub Release uploaded yet; the
+  updated build still needs signing, a physical Android phone check, and release
+  upload.
+- FastAPI unit tests (`backend/tests/`) and a clean-checkout verification run
+  are still pending on the final submission.
+- Android TalkBack and 200% text still need a separate device check, and
+  [USER_TEST.md](USER_TEST.md) still has placeholders for the final test date
+  and device. See [ACCESSIBILITY.md](ACCESSIBILITY.md) and
+  [RELEASE.md](RELEASE.md).
+
+## Rubric self-score
+
+Self-assessment against the [final project rubric](https://github.com/betsegawlemma/mobile-application-development-course/blob/main/project/rubric.md) (`level ÷ 4 × area points`; total **82.5/100**):
+
+| Area | Weight | Level | Points | Evidence |
+|---|---:|---:|---:|---|
+| Functionality | 20 | 4 | 20 | Every "must" and "should" user story runs without crashing, and empty lists, offline or server errors, and invalid inputs (including blank group names and past session times) each show a message. |
+| Architecture and code quality | 15 | 3 | 11.25 | Feature-first folders, Riverpod state, immutable models, repository interfaces, and clean `flutter analyze --fatal-infos` are in place, while `ProfileCoursesScreen` and `CreateSessionScreen` still retain minor domain constants and bounds in two widgets. |
+| Data and backend | 15 | 3 | 11.25 | Local persistence, REST endpoints, and Firebase Auth/Firestore are behind interfaces with no committed secret keys and all 3 Firestore rules tests passing in the emulator on 30 December 2026, while groups and sessions remain single-device local only and `My Study Groups` on `HomeScreen` lacks loading/error states. |
+| Testing | 15 | 3 | 11.25 | All 115 unit and widget tests pass with 81.3% line coverage (1,427 of 1,756 lines) covering repository failure paths and screen states alongside passing Chrome runs of `study_group_flows_test.dart` and `session_persistence_test.dart` on 30 December 2026, though there is no `final` tag with green CI yet. |
+| Device feature | 5 | 4 | 5 | `AndroidSessionLocationService` sits behind `SessionLocationService`, handles every platform, service, permission, and timeout outcome with a distinct manual-fallback message, and is tested with a fake `GeolocatorPlatform` in `session_location_service_test.dart`. |
+| AI feature | 5 | 4 | 5 | The AI Study Planner matches `AI_FEATURE.md` with explicit consent and disclosure before calling FastAPI/Gemini through `PlannerRepository`, displays read-only output, handles timeouts/refusals/malformed JSON, and is tested with `MockClient` fakes. |
+| UX and accessibility | 10 | 4 | 10 | The app uses a consistent `AppTheme.lightTheme`, every icon-only button has a tooltip label, and all seven main routes passed the 14 layout, tap-target label, and text-contrast checks at 360 px and 900 px in `test/accessibility_test.dart`. |
+| Documentation | 5 | 3 | 3.75 | `README.md` (with screenshots, TA setup steps, and architecture diagram) and `DECISIONS.md` (three reasoned decisions) are complete, while `AI_USAGE.md` is missing entries for the latest refactored files and final member confirmations. |
+| Process | 5 | 2 | 2.5 | All four members authored and reviewed PRs for Milestone 2 on tag `m2`, whereas final-milestone PRs #18–#20 have no recorded reviews, Tsion has no merged final PR listed, and no `final` tag exists yet. |
+| Release | 5 | 2 | 2.5 | Development and production flavours, version `1.0.0+1`, and `PRIVACY.md` are configured, but the icon and splash are still Flutter defaults and only debug/unsigned CI builds and an earlier pre-edit APK exist with no signed production release attached to a `final` tag yet. |
+| **Total** | **100** | — | **82.5** | — |
 
 ## Final contributions verified so far
 

@@ -45,6 +45,7 @@ class FindGroupsScreen extends ConsumerWidget {
     BuildContext context,
     FindGroupsController controller,
   ) {
+    final formKey = GlobalKey<FormState>();
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String courseCode = creatableGroupCourses.first;
@@ -56,34 +57,43 @@ class FindGroupsScreen extends ConsumerWidget {
         return AlertDialog(
           title: const Text('Create Study Group', style: AppTextStyles.h2),
           content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Group Name'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: courseCode,
-                  decoration: const InputDecoration(labelText: 'Course'),
-                  items: creatableGroupCourses
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (val) {
-                    if (val != null) courseCode = val;
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Group Description',
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Group Name'),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Please enter a group name';
+                      }
+                      return null;
+                    },
                   ),
-                  maxLines: 2,
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: courseCode,
+                    decoration: const InputDecoration(labelText: 'Course'),
+                    items: creatableGroupCourses
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) courseCode = val;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: descCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Group Description',
+                    ),
+                    maxLines: 2,
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -93,33 +103,30 @@ class FindGroupsScreen extends ConsumerWidget {
             ),
             ElevatedButton(
               onPressed: () async {
-                if (!saving && nameCtrl.text.trim().isNotEmpty) {
-                  saving = true;
-                  try {
-                    await controller.createGroup(
-                      name: nameCtrl.text,
-                      courseCode: courseCode,
-                      description: descCtrl.text,
-                    );
-                  } catch (_) {
-                    saving = false;
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Could not save the group.'),
-                      ),
-                    );
-                    return;
-                  }
-                  if (!context.mounted || !ctx.mounted) return;
-                  Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Study group created successfully!'),
-                      backgroundColor: AppColors.success,
-                    ),
+                if (saving || !formKey.currentState!.validate()) return;
+                saving = true;
+                try {
+                  await controller.createGroup(
+                    name: nameCtrl.text,
+                    courseCode: courseCode,
+                    description: descCtrl.text,
                   );
+                } catch (_) {
+                  saving = false;
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not save the group.')),
+                  );
+                  return;
                 }
+                if (!context.mounted || !ctx.mounted) return;
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Study group created successfully!'),
+                    backgroundColor: AppColors.success,
+                  ),
+                );
               },
               child: const Text('Create'),
             ),

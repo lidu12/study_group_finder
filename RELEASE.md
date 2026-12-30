@@ -16,11 +16,17 @@ the hosted HTTPS endpoint.
 - [x] An earlier signed production APK opened on a physical Android phone.
 - [x] The phone checks covered sign-in, group discovery, location attachment,
   manual meeting-place entry, agenda generation, and session persistence.
-- [x] The release checkout passed Flutter analysis, 74 unit and widget tests,
-  and both Chrome integration files. See [MILESTONE.md](MILESTONE.md).
+- [x] The current working tree passed `flutter analyze --fatal-infos` and all 115
+  unit and widget tests (`flutter test --coverage`, 81.3% line coverage), both
+  integration test files (`study_group_flows_test.dart` and
+  `session_persistence_test.dart`) passed in Chrome on 30 December 2026, and
+  the Firestore rules tests (`rules-tests/profiles.test.mjs`) passed with the
+  Firestore emulator on 30 December 2026 (3 tests, 3 passed, 0 failed). See
+  [MILESTONE.md](MILESTONE.md).
 - [x] Automated layout, control labels, and contrast were checked at 360 px
   and 900 px. See [ACCESSIBILITY.md](ACCESSIBILITY.md).
-- [ ] Rerun verification from a clean checkout of the final submission.
+- [ ] Rerun `flutter analyze --fatal-infos`, `flutter test --coverage`, and
+  backend tests from a clean checkout of the final submission.
 - [ ] Verify the updated signed production build on a physical Android phone.
 - [ ] Record final TalkBack and 200% text checks on Android.
 

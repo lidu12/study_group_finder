@@ -31,42 +31,55 @@ void main() {
     });
   });
 
-  testWidgets('FindGroupsScreen creates a group and ignores empty names', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          groupDiscoveryRepositoryProvider.overrideWithValue(
-            _StubDiscoveryRepository(const [_remoteGroup]),
-          ),
-          groupsRepositoryProvider.overrideWithValue(
-            _InMemoryGroups(const []),
-          ),
-        ],
-        child: const MaterialApp(home: FindGroupsScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'FindGroupsScreen shows a validation message when group name is blank',
+    (tester) async {
+      final groupsRepository = _InMemoryGroups(const []);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            groupDiscoveryRepositoryProvider.overrideWithValue(
+              _StubDiscoveryRepository(const [_remoteGroup]),
+            ),
+            groupsRepositoryProvider.overrideWithValue(groupsRepository),
+          ],
+          child: const MaterialApp(home: FindGroupsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Create Group'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Create Group'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Create'));
-    await tester.pumpAndSettle();
-    expect(find.text('Create Study Group'), findsOneWidget);
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Study Group'), findsOneWidget);
+      expect(find.text('Please enter a group name'), findsOneWidget);
+      expect(groupsRepository.saveCalls, 0);
 
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Group Name'),
-      'Flutter Builders',
-    );
-    await tester.tap(find.text('Create'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Group Name'),
+        '   ',
+      );
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create Study Group'), findsOneWidget);
+      expect(find.text('Please enter a group name'), findsOneWidget);
+      expect(groupsRepository.saveCalls, 0);
 
-    expect(find.text('Create Study Group'), findsNothing);
-    expect(find.text('Flutter Builders'), findsOneWidget);
-    expect(find.text('Study group created successfully!'), findsOneWidget);
-  });
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Group Name'),
+        'Flutter Builders',
+      );
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Create Study Group'), findsNothing);
+      expect(find.text('Flutter Builders'), findsOneWidget);
+      expect(find.text('Study group created successfully!'), findsOneWidget);
+      expect(groupsRepository.saveCalls, 1);
+    },
+  );
 
   testWidgets('FindGroupsScreen joins and leaves a group and clears search', (
     tester,
@@ -119,12 +132,14 @@ class _InMemoryGroups implements GroupsRepository {
   _InMemoryGroups(this._groups);
 
   List<StudyGroup> _groups;
+  int saveCalls = 0;
 
   @override
   List<StudyGroup> read() => _groups;
 
   @override
   Future<void> save(List<StudyGroup> value) async {
+    saveCalls++;
     _groups = List.unmodifiable(value);
   }
 }
