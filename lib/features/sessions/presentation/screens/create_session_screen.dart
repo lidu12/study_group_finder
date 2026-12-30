@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_text_styles.dart';
 import '../../data/session_location_service.dart';
+import '../../domain/study_session.dart';
 import '../sessions_provider.dart';
 
 class CreateSessionScreen extends ConsumerStatefulWidget {
@@ -25,12 +26,21 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   );
 
   String _selectedCourse = 'SEng3112';
-  DateTime _selectedDate = DateTime.now().add(const Duration(days: 2));
+  late DateTime _selectedDate;
   TimeOfDay _selectedTime = const TimeOfDay(hour: 14, minute: 0);
   int _maxParticipants = 5;
   SessionCoordinates? _attachedLocation;
   bool _locating = false;
   bool _publishing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = ref.read(sessionClockProvider)().add(
+      const Duration(days: 2),
+    );
+    _selectedDate = DateTime(initial.year, initial.month, initial.day);
+  }
 
   @override
   void dispose() {
@@ -83,11 +93,14 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
   }
 
   Future<void> _pickDate() async {
+    final now = ref.read(sessionClockProvider)();
+    final today = DateTime(now.year, now.month, now.day);
+    final initialDate = _selectedDate.isBefore(today) ? today : _selectedDate;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 60)),
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 60)),
     );
     if (picked != null && mounted) {
       setState(() => _selectedDate = picked);
@@ -108,7 +121,7 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
     if (_publishing || _locating || !_formKey.currentState!.validate()) return;
     setState(() => _publishing = true);
 
-    final start = DateTime.utc(
+    final start = DateTime(
       _selectedDate.year,
       _selectedDate.month,
       _selectedDate.day,
@@ -129,6 +142,11 @@ class _CreateSessionScreenState extends ConsumerState<CreateSessionScreen> {
             longitude: _attachedLocation?.longitude,
             maxParticipants: _maxParticipants,
           );
+    } on PastSessionStartException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+      return;
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

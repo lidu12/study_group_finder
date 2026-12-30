@@ -21,6 +21,7 @@ import 'package:study_group_finder/features/planner/presentation/controllers/pla
 import 'package:study_group_finder/features/profile/domain/remote_profile_repository.dart';
 import 'package:study_group_finder/features/profile/domain/student_profile.dart';
 import 'package:study_group_finder/features/profile/presentation/profile_provider.dart';
+import 'package:study_group_finder/features/sessions/presentation/sessions_provider.dart';
 import 'package:study_group_finder/main.dart';
 
 void main() {
@@ -188,6 +189,7 @@ void main() {
     });
     addTearDown(client.close);
     await _openApp(tester, [
+      sessionClockProvider.overrideWithValue(() => DateTime(2026, 11, 1)),
       groupDiscoveryRepositoryProvider.overrideWithValue(
         RestGroupDiscoveryRepository(
           client: client,
@@ -212,6 +214,7 @@ void main() {
     final client = MockClient((_) async => http.Response('[]', 200));
     addTearDown(client.close);
     await _openApp(tester, [
+      sessionClockProvider.overrideWithValue(() => DateTime(2026, 11, 1)),
       groupDiscoveryRepositoryProvider.overrideWithValue(
         RestGroupDiscoveryRepository(
           client: client,

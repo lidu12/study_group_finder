@@ -20,6 +20,8 @@ final sessionsRepositoryProvider = Provider<SessionsRepository>((ref) {
   );
 });
 
+final sessionClockProvider = Provider<SessionClock>((ref) => DateTime.now);
+
 final sessionsProvider =
     StateNotifierProvider<SessionsController, List<StudySession>>((ref) {
       final account = ref.watch(profileAccountProvider);
@@ -27,6 +29,7 @@ final sessionsProvider =
         ref.watch(sessionsRepositoryProvider),
         () => ref.read(profileProvider).name,
         canSave: !account.isLoading && !account.hasError,
+        clock: ref.watch(sessionClockProvider),
       );
     });
 
@@ -40,6 +43,13 @@ final sessionsAsyncProvider = Provider<AsyncValue<List<StudySession>>>((ref) {
     );
   }
   return AsyncData(ref.watch(sessionsProvider));
+});
+
+final upcomingSessionsProvider = Provider<AsyncValue<List<StudySession>>>((ref) {
+  final now = ref.watch(sessionClockProvider)();
+  return ref
+      .watch(sessionsAsyncProvider)
+      .whenData((sessions) => filterUpcomingSessions(sessions, now: now));
 });
 
 class SessionDetailsState {
@@ -75,12 +85,15 @@ class SessionsController extends StateNotifier<List<StudySession>> {
     this._repository,
     this._organizerName, {
     required this._canSave,
-  }) : super(_repository.read());
+    SessionClock? clock,
+  }) : _clock = clock ?? DateTime.now,
+       super(_repository.read());
 
   final SessionsRepository _repository;
 
   final bool _canSave;
   final String Function() _organizerName;
+  final SessionClock _clock;
   final _writes = LocalWriteQueue();
 
   Future<void> _save(List<StudySession> value) async {
@@ -105,7 +118,8 @@ class SessionsController extends StateNotifier<List<StudySession>> {
     required int maxParticipants,
     double? latitude,
     double? longitude,
-  }) {
+  }) async {
+    validateFutureSessionStart(start, now: _clock());
     final organizerName = _organizerName();
     final date =
         '${start.year}-'

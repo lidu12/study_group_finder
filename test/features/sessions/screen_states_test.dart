@@ -12,6 +12,7 @@ import 'package:study_group_finder/features/groups/presentation/screens/home_scr
 import 'package:study_group_finder/features/profile/presentation/profile_provider.dart';
 import 'package:study_group_finder/features/sessions/domain/sessions_repository.dart';
 import 'package:study_group_finder/features/sessions/domain/study_session.dart';
+import 'package:study_group_finder/features/sessions/presentation/screens/create_session_screen.dart';
 import 'package:study_group_finder/features/sessions/presentation/screens/session_details_screen.dart';
 import 'package:study_group_finder/features/sessions/presentation/sessions_provider.dart';
 
@@ -392,6 +393,99 @@ void main() {
       find.widgetWithText(ElevatedButton, 'Leave Study Session'),
     );
     expect(leaveButton.onPressed, isNotNull);
+  });
+
+  testWidgets(
+    'Home shows only future sessions under Upcoming Sessions and in the count',
+    (tester) async {
+      final pastMorning = _session.copyWith(
+        id: 'past-am',
+        topic: 'Past morning session',
+        date: '2026-12-30',
+        startTime: '11:59 AM',
+      );
+      final currentNoon = _session.copyWith(
+        id: 'current-noon',
+        topic: 'Current noon session',
+        date: '2026-12-30',
+        startTime: '12:00 PM',
+      );
+      final futureAfternoon = _session.copyWith(
+        id: 'future-pm',
+        topic: 'Future afternoon session',
+        date: '2026-12-30',
+        startTime: '12:01 PM',
+      );
+      final futureMidnight = _session.copyWith(
+        id: 'future-midnight',
+        topic: 'Future midnight session',
+        date: '2026-12-31',
+        startTime: '12:00 AM',
+      );
+
+      await _pumpHome(tester, [
+        sessionClockProvider.overrideWithValue(
+          () => DateTime(2026, 12, 30, 12, 0),
+        ),
+        sessionsRepositoryProvider.overrideWithValue(
+          _SessionsRepository([
+            pastMorning,
+            currentNoon,
+            futureAfternoon,
+            futureMidnight,
+          ]),
+        ),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('2 Scheduled'), findsOneWidget);
+      expect(find.text('${futureAfternoon.topic} (Joined)'), findsOneWidget);
+      expect(find.text('${futureMidnight.topic} (Joined)'), findsOneWidget);
+      expect(find.textContaining(pastMorning.topic), findsNothing);
+      expect(find.textContaining(currentNoon.topic), findsNothing);
+    },
+  );
+
+  testWidgets('CreateSessionScreen rejects a past start time without saving', (
+    tester,
+  ) async {
+    var saved = false;
+    final repository = _SessionsRepository(
+      const [],
+      onSave: () async => saved = true,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sessionClockProvider.overrideWithValue(
+            () => DateTime(2026, 12, 10, 15, 0),
+          ),
+          sessionsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: CreateSessionScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'Past time session',
+    );
+    await tester.tap(find.text('2026-12-12'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('10'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    final publishButton = find.text('Publish Study Session');
+    await tester.ensureVisible(publishButton);
+    await tester.tap(publishButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Start time must be in the future.'), findsOneWidget);
+    expect(find.text('Create Study Session'), findsOneWidget);
+    expect(saved, isFalse);
   });
 }
 

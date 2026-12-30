@@ -36,7 +36,7 @@ final homeStateProvider = Provider.autoDispose<HomeState>((ref) {
   final profile = ref.watch(profileProvider);
   final account = ref.watch(profileAccountProvider).valueOrNull;
   final myGroups = ref.watch(myStudyGroupsProvider);
-  final upcomingSessions = ref.watch(sessionsAsyncProvider);
+  final upcomingSessions = ref.watch(upcomingSessionsProvider);
 
   return HomeState(
     greeting: buildHomeGreeting(account: account, profile: profile),

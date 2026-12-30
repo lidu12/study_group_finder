@@ -38,6 +38,104 @@ abstract class StudySession with _$StudySession {
   );
 }
 
+typedef SessionClock = DateTime Function();
+
+class PastSessionStartException implements Exception {
+  const PastSessionStartException([
+    this.message = 'Start time must be in the future.',
+  ]);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+final RegExp _datePattern = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$');
+final RegExp _timePattern = RegExp(
+  r'^(\d{1,2}):(\d{2})(?:\s*([AaPp])\.?[Mm]\.?)?$',
+);
+
+DateTime _wallClock(DateTime value) {
+  if (!value.isUtc) return value;
+  return DateTime(
+    value.year,
+    value.month,
+    value.day,
+    value.hour,
+    value.minute,
+    value.second,
+    value.millisecond,
+    value.microsecond,
+  );
+}
+
+DateTime? parseSessionStart({
+  required String date,
+  required String startTime,
+}) {
+  final dateMatch = _datePattern.firstMatch(date.trim());
+  if (dateMatch == null) return null;
+
+  final year = int.tryParse(dateMatch.group(1)!);
+  final month = int.tryParse(dateMatch.group(2)!);
+  final day = int.tryParse(dateMatch.group(3)!);
+  if (year == null || month == null || day == null) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+  final normalizedTime = startTime
+      .replaceAll(RegExp(r'[\s\u00A0\u202F]+'), ' ')
+      .trim();
+  final timeMatch = _timePattern.firstMatch(normalizedTime);
+  if (timeMatch == null) return null;
+
+  final rawHour = int.tryParse(timeMatch.group(1)!);
+  final minute = int.tryParse(timeMatch.group(2)!);
+  final meridiem = timeMatch.group(3)?.toUpperCase();
+  if (rawHour == null || minute == null || minute < 0 || minute > 59) {
+    return null;
+  }
+
+  final int hour24;
+  if (meridiem == null) {
+    if (rawHour < 0 || rawHour > 23) return null;
+    hour24 = rawHour;
+  } else {
+    if (rawHour < 1 || rawHour > 12) return null;
+    hour24 = switch (meridiem) {
+      'A' => rawHour == 12 ? 0 : rawHour,
+      'P' => rawHour == 12 ? 12 : rawHour + 12,
+      _ => rawHour,
+    };
+  }
+
+  final parsed = DateTime(year, month, day, hour24, minute);
+  if (parsed.year != year || parsed.month != month || parsed.day != day) {
+    return null;
+  }
+  return parsed;
+}
+
+bool isFutureSessionStart(DateTime start, DateTime now) {
+  return _wallClock(start).isAfter(_wallClock(now));
+}
+
+void validateFutureSessionStart(DateTime start, {required DateTime now}) {
+  if (!isFutureSessionStart(start, now)) {
+    throw const PastSessionStartException();
+  }
+}
+
+List<StudySession> filterUpcomingSessions(
+  Iterable<StudySession> sessions, {
+  required DateTime now,
+}) {
+  return [
+    for (final session in sessions)
+      if (session.isUpcomingAt(now)) session,
+  ];
+}
+
 class SessionAttendee {
   const SessionAttendee({required this.name, required this.isCurrentUser});
 
@@ -46,6 +144,14 @@ class SessionAttendee {
 }
 
 extension StudySessionDomain on StudySession {
+  DateTime? get startDateTime =>
+      parseSessionStart(date: date, startTime: startTime);
+
+  bool isUpcomingAt(DateTime now) {
+    final start = startDateTime;
+    return start != null && isFutureSessionStart(start, now);
+  }
+
   bool get isFull {
     final limit = maxParticipants;
     return limit != null && memberNames.length >= limit;
